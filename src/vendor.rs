@@ -480,6 +480,21 @@ pub fn roborock_tool(state: &State, unit: &str, op: &str, args: Value) -> Result
         }
         "rrFloors" => maps && size == 0,
         "rrFloor" => maps && size == 2 && byte(&args["from"]) && byte(&args["id"]),
+        "rrTarget" => {
+            let count = match args["kind"].as_str() {
+                Some("goto") => 2,
+                Some("clean") => 4,
+                _ => return Err(RR_UNSUPPORTED.into()),
+            };
+            maps && size == 4
+                && byte(&args["floor"])
+                && args["revision"]
+                    .as_str()
+                    .is_some_and(|s| s.len() == 24 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                && args["coords"].as_array().is_some_and(|p| {
+                    p.len() == count && p.iter().all(|v| v.as_u64().is_some_and(|n| n < 2048))
+                })
+        }
         "rrBarrier" => {
             maps && match args.get("wallIndex") {
                 None => size == 4,
@@ -510,7 +525,9 @@ pub fn roborock_tool(state: &State, unit: &str, op: &str, args: Value) -> Result
         "rrFloors" if result["floors"].is_array() => {
             Ok(json!({"floors":result["floors"],"current":result["current"]}))
         }
-        "rrBarrier" | "rrFloor" | "rrSetDock" if result["ok"] == true => Ok(Value::Null),
+        "rrTarget" | "rrBarrier" | "rrFloor" | "rrSetDock" if result["ok"] == true => {
+            Ok(Value::Null)
+        }
         _ => Err(RR_OFFLINE.into()),
     }
 }
@@ -550,7 +567,16 @@ pub fn device(state: &State, unit: &str, op: &str, value: u8, rooms: &[u32]) -> 
         *active = None;
         return Ok(Value::Null);
     }
+    let extra = match (login.provider, op) {
+        (RR, "led" | "gentle") | (RR | TY | EC, "childLock") | (EC, "boost") => value <= 1,
+        (RR | EC | TY, "volume") => value <= 100,
+        (TY, "fan") => (1..=4).contains(&value),
+        (TY, "water") => (1..=3).contains(&value),
+        (EU, "spot") => value == 0,
+        _ => false,
+    } && rooms.is_empty();
     if partner(login.provider)
+        && !extra
         && (!matches!(
             op,
             "poll" | "refresh" | "start" | "resume" | "pause" | "home" | "stop"
@@ -561,25 +587,31 @@ pub fn device(state: &State, unit: &str, op: &str, value: u8, rooms: &[u32]) -> 
     }
     let rr = login.provider == RR;
     let max_room = if rr { 31 } else { 61 };
-    let valid = match op {
-        "enter" | "forward" | "left" | "right" | "exit" if !rr => value == 0 && rooms.is_empty(),
-        "pose" if !rr => login.maps && value == 0 && rooms.is_empty(),
-        "locate" | "stopWash" if rr => value == 0 && rooms.is_empty(),
-        "mode" | "pauseWash" | "resumeWash" if rr => false,
-        "poll" | "refresh" | "resume" | "pause" | "home" | "stop" | "dust" | "wash" | "dry"
-        | "pauseWash" | "resumeWash" | "stopDry" => value == 0 && rooms.is_empty(),
-        "map" => login.maps && rooms.is_empty() && value == 0,
-        "start" => {
-            value == 0
-                && (rooms.is_empty()
-                    || (login.maps
-                        && rooms.len() <= max_room as usize
-                        && rooms.iter().all(|id| (1..=max_room).contains(id))))
-        }
-        "water" => rooms.is_empty() && (1..=3).contains(&value),
-        "mode" | "fan" => rooms.is_empty() && (1..=4).contains(&value),
-        _ => false,
-    };
+    let valid = extra
+        || match op {
+            "wetness" if !rr && !partner(login.provider) => {
+                rooms.is_empty() && (1..=32).contains(&value)
+            }
+            "enter" | "forward" | "left" | "right" | "exit" if !rr => {
+                value == 0 && rooms.is_empty()
+            }
+            "pose" if !rr => login.maps && value == 0 && rooms.is_empty(),
+            "locate" | "stopWash" if rr => value == 0 && rooms.is_empty(),
+            "mode" | "pauseWash" | "resumeWash" if rr => false,
+            "poll" | "refresh" | "resume" | "pause" | "home" | "stop" | "dust" | "wash" | "dry"
+            | "pauseWash" | "resumeWash" | "stopDry" => value == 0 && rooms.is_empty(),
+            "map" => login.maps && rooms.is_empty() && value == 0,
+            "start" => {
+                value == 0
+                    && (rooms.is_empty()
+                        || (login.maps
+                            && rooms.len() <= max_room as usize
+                            && rooms.iter().all(|id| (1..=max_room).contains(id))))
+            }
+            "water" => rooms.is_empty() && (1..=3).contains(&value),
+            "mode" | "fan" => rooms.is_empty() && (1..=4).contains(&value),
+            _ => false,
+        };
     if !valid {
         return Err(unsupported(login.provider).into());
     }

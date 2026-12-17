@@ -69,7 +69,7 @@ COUNTER_MAX = {
     **{name: 20000 for name, _ in HOURS.values()},
 }
 MODES = {2: 1, 1: 2, 0: 3, 3: 4}  # low bits with mop lifting
-WRITES = {"fan": (4, 4), "mode": (4, 23), "water": (28, 1)}
+WRITES = {"wetness": (28, 1), "fan": (4, 4), "mode": (4, 23), "water": (28, 1)}
 DOCK = {"wash": "2,1", "pauseWash": "1,0", "resumeWash": "1,1", "dry": "3,1", "stopDry": "3,0"}
 ACTIONS = {"start": (2, 1), "resume": (2, 1), "pause": (2, 2), "stop": (4, 2), "home": (3, 1)}
 STATES = {
@@ -145,6 +145,7 @@ def readings(rows, layout="gen5"):
         elif key == D9_WATER and 1 <= value <= 3:
             out[name] = value
         elif name == "water" and layout == "gen5" and 1 <= value <= 32:
+            out["wetness"] = value
             out[name] = 1 if value < 6 else 3 if value > 26 else 2
         elif name == "mode" and 0 <= value <= 0x7FFFFFFF:
             if layout == "gen5" or (value & 3) != 3:
@@ -426,7 +427,10 @@ class Robot:
         return {"ok": True}
 
     def setting(self, op, value):
-        if type(value) is not int or op not in self.values or not 1 <= value <= (3 if op == "water" else 4):
+        limit = {"wetness": 32, "water": 3}.get(op, 4)
+        if op == "wetness" and self.layout != "gen5":
+            raise Failure(UNSUPPORTED)
+        if type(value) is not int or op not in self.values or not 1 <= value <= limit:
             raise Failure(UNSUPPORTED)
         if self.layout in D9 and op == "mode":
             raise Failure(UNSUPPORTED)
@@ -450,6 +454,8 @@ class Robot:
             raw = value
         elif op == "water":
             raw = (5, 16, 27)[value - 1]
+        elif op == "wetness":
+            raw = value
         else:
             raw = value - 1
         self.last = None
@@ -467,6 +473,8 @@ class Robot:
         # A preset may contain several consecutive settings. Keep the acknowledged
         # level for room commands and force the next poll to verify the result.
         self.values[op] = value
+        if siid == 28:
+            self.values.update(wetness=raw, water=1 if raw < 6 else 3 if raw > 26 else 2)
         self.last = monotonic()
         self.dirty = True
         return {"ok": True}

@@ -95,6 +95,11 @@ class Partners(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await bot.status(True), {"status": 4, "battery": 50})
             await bot.command("pause")
             broker.send.assert_awaited_once_with({"152": proto.mode_ctrl(proto.PAUSE_TASK)})
+            with self.assertRaises(Failure):
+                await bot.command("spot")
+            device["dps"]["153"] = proto.to_b64(proto.f_varint(2, 1))
+            await bot.command("spot")
+            broker.send.assert_awaited_with({"152": proto.mode_ctrl(proto.START_SPOT_CLEAN)})
             device["is_online"] = False
             with self.assertRaises(Failure):
                 await bot.status(True)
@@ -114,6 +119,20 @@ class Partners(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await bot.status(True), {"status": 2, "battery": 65})
         for action in ("start", "pause", "resume", "stop", "home"):
             await bot.command(action)
+        from deebot_client.events import VolumeEvent
+
+        async def with_volume(cmd):
+            bot.events.notify(VolumeEvent(42, 100))
+            return await send(cmd)
+
+        bot.send.side_effect = with_volume
+        self.assertEqual((await bot.status(True))["volume"], 42)
+        await bot.setting("volume", 45)
+        self.assertEqual((await bot.status(True))["volume"], 42)
+        bot.send.side_effect = send
+        self.assertNotIn("volume", await bot.status(True))
+        with self.assertRaises(Failure):
+            await bot.setting("volume", 45)
         bot.send.side_effect = TimeoutError()
         self.assertEqual(await bot.status(True), {})
 
@@ -152,6 +171,15 @@ class Partners(unittest.IsolatedAsyncioTestCase):
                 result=[dict(vacuum, status=[dict(code=k, value=v) for k, v in status.items()])]
             )
             self.assertEqual(await bot.status(True), {"status": 4, "battery": 79})
+            device.function["suction"] = DeviceFunction(code="suction", type="Enum", values='{"range":["quiet","normal","max"]}')
+            api.customer_api.get.return_value["result"][0]["status"].append(dict(code="suction", value="quiet"))
+            self.assertEqual((await bot.status(True))["fan"], 1)
+            self.assertEqual(bot.writes["fan"], [1, 2, 4])
+            with self.assertRaises(Failure):
+                await bot.setting("fan", 3)
+            api.customer_api.post.return_value = dict(success=True, result=True)
+            await bot.setting("fan", 4)
+            self.assertEqual(api.customer_api.post.call_args.args[2], {"commands": [{"code": "suction", "value": "max"}]})
             self.assertIn("start", bot.commands)
             api.customer_api.post.return_value = dict(success=True, result=True)
             await bot.command("start")

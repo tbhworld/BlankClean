@@ -25,12 +25,26 @@ window.confirmAction = (title, text) =>
     ['avoid', tr('Обход препятствий'), [tr('Меньше касаний'), tr('Больше охват')], 0],
     ['carpet', tr('Ковры'), [tr('Автоматически'), tr('Объехать'), tr('Игнорировать'), tr('Пересечь')], 0],
     ['volume', tr('Громкость')],
+    ['wetness', bcLanguage === 'ru' ? 'Влажность салфеток' : 'Mop moisture'],
+    ['childLock', bcLanguage === 'ru' ? 'Блокировка кнопок' : 'Child lock'],
+    ['gentle', bcLanguage === 'ru' ? 'Бережный объезд препятствий' : 'Collision avoidance'],
+    ['led', bcLanguage === 'ru' ? 'Подсветка кнопок' : 'Button lights'],
     ['boost', tr('Усиление на коврах')],
     ['first', tr('Сначала ковры')],
     ['deep', tr('Глубокая чистка ковров')],
     ['padSwing', tr('Выдвигать салфетку')],
     ['brushSwing', tr('Выдвигать боковую щётку')],
   ]
+  window.settingTitle = (key, value) => {
+    if (key === 'mode') return modes[value - 1]?.[1]
+    if (key === 'water' || key === 'fan') return levels[key][value]
+    if (key === 'times') return value + '×'
+    if (key === 'wetness') return value + ' / 32'
+    if (key === 'volume') return value + '%'
+    const spec = specs.find(([k]) => k === key)
+    if (spec?.[2]) return spec[2][value - spec[3]]
+    if (spec || typeof value === 'boolean') return value ? phrase('Вкл.', 'On') : phrase('Выкл.', 'Off')
+  }
   const fields = new Map()
   const available = () => online && !authBusy && !busy && !awaiting && !armed && !engineering.reading
   const choices = () => data.rooms || []
@@ -42,12 +56,31 @@ window.confirmAction = (title, text) =>
       return []
     }
   }
+  let settingsOwner
+  const tuningKey = () => JSON.stringify([version, modelId(), data.unit, demo])
   function settings() {
+    settingsOwner = tuningKey()
     const grid = $('#settingsList')
     grid.replaceChildren()
     fields.clear()
     const p = profile()
-    const groups = p.controls?.groups ? [[null, [route]], ...p.controls.groups] : [[null, specs]]
+    const groups = p.controls?.groups
+      ? [[null, [route]], ...p.controls.groups]
+      : [
+          [
+            null,
+            specs.filter(([key]) =>
+              ['route', 'avoid', 'gentle', 'wetness', 'padSwing', 'brushSwing'].includes(key),
+            ),
+          ],
+          [tr('Ковры'), specs.filter(([key]) => ['carpet', 'boost', 'first', 'deep'].includes(key))],
+          [
+            bcLanguage === 'ru' ? 'Звук и управление' : 'Sound and controls',
+            specs.filter(([key]) => ['volume', 'led', 'childLock'].includes(key)),
+          ],
+        ]
+          .filter(([, rows]) => rows.some(([key]) => writable(key)))
+          .map(([title, rows], i) => [i ? title : null, rows])
     for (const [title, rows] of groups) {
       if (title && rows.some(([key]) => writable(key))) {
         const heading = document.createElement('h3')
@@ -68,12 +101,13 @@ window.confirmAction = (title, text) =>
             if (writable(key, code)) field.add(new Option(label, code))
           })
           field.value = data[key] ?? ''
-        } else if (key === 'volume') {
+        } else if (key === 'volume' || key === 'wetness') {
           field.type = 'range'
-          field.min = 0
-          field.max = 100
+          field.min = key === 'volume' ? 0 : 1
+          field.max = key === 'volume' ? 100 : 32
           field.value = data[key] ?? 0
-          field.oninput = () => (header.textContent = label + ' · ' + field.value + '%')
+          field.oninput = () =>
+            (header.textContent = label + ' · ' + field.value + (key === 'volume' ? '%' : ' / 32'))
           field.oninput()
         } else {
           field.type = 'checkbox'
@@ -88,6 +122,33 @@ window.confirmAction = (title, text) =>
         fields.set(key, { field, initial: Number(data[key]) })
         grid.append(row)
       }
+    }
+    // Brand presets fill only supported controls. They never submit on selection.
+    if (p.kind === 'miot' && !p.controls) {
+      const recipes = [
+        [phrase('Вдоль стен', 'Edges'), { padSwing: 1, brushSwing: 1 }],
+        [phrase('Глубокая чистка', 'Deep carpets'), { carpet: 0, boost: 1, deep: 1, first: 1 }],
+        [phrase('Без ковров', 'Avoid carpets'), { carpet: 1, first: 0, deep: 0 }],
+      ]
+      const buttons = document.createElement('div')
+      buttons.className = 'tuneProfiles'
+      for (const [label, changes] of recipes) {
+        const entries = Object.entries(changes)
+        if (!entries.every(([k, v]) => fields.has(k) && !fields.get(k).field.disabled && writable(k, v)))
+          continue
+        const b = document.createElement('button')
+        b.textContent = label
+        b.onclick = () => {
+          for (const [k, v] of entries) {
+            const input = fields.get(k).field
+            if (input.type === 'checkbox') input.checked = !!v
+            else input.value = v
+          }
+          msg(phrase('Проверьте настройки и нажмите «Применить».', 'Review your settings and press Apply.'))
+        }
+        buttons.append(b)
+      }
+      if (buttons.childElementCount) grid.prepend(buttons)
     }
     const jobs = $('#extraJobs')
     jobs.replaceChildren()
@@ -110,7 +171,12 @@ window.confirmAction = (title, text) =>
       ...choices().map((r) => new Option(r.name, r.id)),
     )
     $('#skip').disabled = !running() || !choices().length
-    $('#spot').disabled = ![1, 2, 9].includes(data.status)
+    $('#spot').disabled =
+      data.provider === 'eufy' ? data.status !== 1 || !!data.faults?.length : ![1, 2, 9].includes(data.status)
+    $('#pickZone').nextElementSibling.textContent = phrase(
+      'Выделите прямоугольник на актуальной карте робота.',
+      'Draw a rectangle on the current robot map.',
+    )
     $('#pickZone').disabled = !demo && (!mapSrc || offline.active)
     $('#sceneRooms').replaceChildren()
     for (const r of choices()) {
@@ -146,8 +212,14 @@ window.confirmAction = (title, text) =>
       }
     })
     try {
+      const owner = tuningKey()
+      commandCycle++
       for (const [key, v] of entries) {
+        if (owner !== tuningKey()) return false
         if (!demo) await command(key, v)
+        if (owner !== tuningKey()) return false
+        if (key === 'water' && writable('wetness')) data.wetness = [0, 5, 16, 27][v]
+        if (key === 'wetness') data.water = v < 6 ? 1 : v > 26 ? 3 : 2
         data[key] = typeof data[key] === 'boolean' ? Boolean(v) : v
         done++
       }
@@ -174,8 +246,28 @@ window.confirmAction = (title, text) =>
     })
     if (!entries.length) return msg(tr('Нет изменений.'))
     if (entries.some(([key, v]) => ['multiFloor', 'saveMap'].includes(key) && v === 0)) {
-      if ((await confirmAction(phrase('Изменить хранение карт?', 'Change map storage?'),
-        phrase('Сохранённые карты и расписания могут стать недоступны.', 'Saved maps and schedules may become unavailable.'))) === false) return
+      if (
+        (await confirmAction(
+          phrase('Изменить хранение карт?', 'Change map storage?'),
+          phrase(
+            'Сохранённые карты и расписания могут стать недоступны.',
+            'Saved maps and schedules may become unavailable.',
+          ),
+        )) === false
+      )
+        return
+    }
+    if (
+      tuningKey() !== settingsOwner ||
+      !entries.every(([k, v]) => writable(k, v) && Number(data[k]) === fields.get(k).initial)
+    ) {
+      settings()
+      return msg(
+        phrase(
+          'Настройки изменились. Проверьте значения ещё раз.',
+          'Settings changed. Review the current values.',
+        ),
+      )
     }
     if (await apply(entries)) settings()
   }

@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "blankclean"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "aes",
  "base64 0.22.1",

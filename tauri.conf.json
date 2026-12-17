@@ -1,6 +1,6 @@
 {
   "productName": "BlankClean",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "identifier": "world.blank.clean",
   "build": {
     "frontendDist": "ui"
@@ -9,7 +9,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "BlankClean v1.6.0",
+        "title": "BlankClean v1.6.1",
         "width": 1200,
         "height": 785,
         "minWidth": 935,

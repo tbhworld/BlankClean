@@ -496,6 +496,15 @@ window.rrPanelUI = (() => {
   return {
     paint,
     clearFloor,
+    barrierAt(type, point, revision) {
+      if (!mapOK() || pending || !idle() || !revision || frame?.revision !== revision) return toast(changed)
+      open.click()
+      if (panel.open && snapshot === frame) {
+        kind = type
+        points = [point]
+        render()
+      }
+    },
     map(scene, floor, revision) {
       if (!active()) return
       if (owner !== data.unit) paint()

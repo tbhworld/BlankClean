@@ -73,6 +73,7 @@ async def run(req, stream, output, sdk):
     selected = None
     persist = bool(saved)
     snapshot = None
+    writes = {}
     last_read = float("-inf")
 
     async def read():
@@ -147,10 +148,16 @@ async def run(req, stream, output, sdk):
                                 100 if key == "battery" else 10**7
                             ):
                                 snapshot[key] = fields[key]
+                        writes = {}
+                        for k, allowed in getattr(sdk, "writes", {}).items():
+                            if k in ("childLock", "boost", "volume", "fan", "water") and type(fields.get(k)) is int:
+                                writes[k] = allowed
+                                snapshot[k] = fields[k]
                         if fresh:
                             last_read = time.monotonic()
                     result = {
                         **snapshot,
+                        "writes": writes,
                         "reported": list(snapshot),
                         "unit": selected.unit(service),
                         "model": selected.model,
@@ -162,7 +169,13 @@ async def run(req, stream, output, sdk):
                         "mqtt": sdk.mqtt,
                         "rooms": [],
                     }
-                elif op in COMMANDS and op in sdk.commands and not msg.get("rooms") and not msg.get("value"):
+                elif (op in writes and not msg.get("rooms") and type(msg.get("value")) is int
+                      and (0 <= msg["value"] <= 100 if op == "volume" else msg["value"] in writes[op])):
+                    await asyncio.wait_for(sdk.setting(op, msg["value"]), 12)
+                    last_read = float("-inf")
+                    result = {"ok": True}
+                elif (op in COMMANDS or (service == "eufy" and op == "spot" and snapshot.get("status") == 1
+                      and not snapshot.get("faults"))) and op in sdk.commands and not msg.get("rooms") and not msg.get("value"):
                     await asyncio.wait_for(sdk.command(op), 18)
                     last_read = float("-inf")
                     result = {"ok": True}

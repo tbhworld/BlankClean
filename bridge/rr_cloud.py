@@ -138,6 +138,15 @@ def settings(status):
     }
 
 
+# Only expose optional V1 traits when their typed getter returned a usable value.
+OPTIONS = {
+    "volume": ("sound_volume", "volume"),
+    "childLock": ("child_lock", "lock_status"),
+    "led": ("led_status", "status"),
+    "gentle": ("collision_avoidance", "status"),
+}
+
+
 class Robot:
     def __init__(self, device):
         self.device = device
@@ -147,6 +156,42 @@ class Robot:
         self.rooms = []
         self.floor = None
         self.stats = {}
+        self.options = {}
+        self.option_time = None
+
+    async def read_options(self):
+        async def read_one(key, name, attr):
+            trait = getattr(self.api, name, None)
+            if trait is None:
+                return
+            try:
+                async with asyncio.timeout(3):
+                    await trait.refresh()
+                value = getattr(trait, attr, None)
+                if type(value) is int and 0 <= value <= (100 if key == "volume" else 1):
+                    return key, value
+            except (exceptions.RoborockException, TimeoutError, ValueError, TypeError, OSError, AttributeError):
+                return
+
+        rows = await asyncio.gather(*(read_one(key, *pair) for key, pair in OPTIONS.items()))
+        self.options = dict(row for row in rows if row)
+        self.option_time = monotonic()
+
+    async def set_option(self, key, value):
+        if key not in self.options or not 0 <= value <= (100 if key == "volume" else 1):
+            raise Refused(UNSUPPORTED)
+        trait = getattr(self.api, OPTIONS[key][0], None)
+        if trait is None:
+            raise Refused(UNSUPPORTED)
+        self.option_time = None
+        self.options.pop(key)
+        if key == "volume":
+            await trait.set_volume(value)
+        elif value:
+            await trait.enable()
+        else:
+            await trait.disable()
+        return {"ok": True}
 
     async def read_counters(self):
         for trait, kind in [(self.api.consumables, "life"), (self.api.clean_summary, "summary")]:
@@ -187,6 +232,8 @@ class Robot:
             self.last = monotonic()
         if self.counters is None or monotonic() - self.counters >= 900:
             await self.read_counters()
+        if force or self.option_time is None or monotonic() - self.option_time > 120:
+            await self.read_options()
         if status.current_map != self.floor:
             self.rooms = []
         state = int(status.state)
@@ -214,7 +261,9 @@ class Robot:
             cloud=False,
             hasCloud=True,
             station=[op for op, (trait, _) in DOCK.items() if getattr(self.api, trait, None) is not None],
-            writes={},
+            targets=True,
+            writes={k: [0, 100] if k == "volume" else [0, 1] for k in self.options},
+            **self.options,
             **self.stats,
         )
         for key, values in settings(status).items():
@@ -335,6 +384,45 @@ class Robot:
                 return {"ok": True}
         raise Refused(NO_MAP)
 
+    async def target(self, args):
+        # Re-read the selected floor immediately before moving. No fallback or automatic retry.
+        floor, expected = args.get("floor"), args.get("revision")
+        kind, coords = args.get("kind"), args.get("coords")
+        if (not expected or type(floor) is not int or self.floor != floor
+                or kind not in ("goto", "clean") or not isinstance(coords, list)
+                or len(coords) != (2 if kind == "goto" else 4)
+                or any(type(v) is not int for v in coords)):
+            raise Refused(UNSUPPORTED)
+        fresh = await self.fetch_map()
+        view = fresh["scene"]
+        status = self.api.status
+        if (fresh["floor"] != floor or fresh["revision"] != expected
+                or status.state not in (3, 8, 100) or status.error_code != 0
+                or any(not 0 <= v < view["width" if i % 2 == 0 else "height"]
+                       for i, v in enumerate(coords))):
+            raise Refused(NO_MAP)
+        x, y = coords[:2]
+        a, b = coords[-2:]
+        if kind == "clean" and (a - x < 10 or b - y < 10):
+            raise Refused(UNSUPPORTED)
+        if not any(k >= 0 and i <= (x+a)/2 < i+w and j <= (y+b)/2 < j+h
+                   for i, j, w, h, k in view["blocks"]):
+            raise Refused(NO_MAP)
+        for shape in view["restricted"] + view["walls"] + view["dry"]:
+            xx, yy = zip(*shape)
+            if x <= max(xx) and a >= min(xx) and y <= max(yy) and b >= min(yy):
+                raise Refused(NO_MAP)
+        left, _, _, top = view["bounds"]
+        values = [left + x*50, top - b*50, left + a*50, top - y*50]
+        if not all(0 <= v <= 65535 for v in values):
+            raise Refused(NO_MAP)
+        self.last = None
+        if kind == "goto":
+            await self.api.command.send(Cmd.APP_GOTO_TARGET, values[:2])
+        else:
+            await self.api.command.send(Cmd.APP_ZONED_CLEAN, [[*values, 1]])
+        return {"ok": True}
+
     async def request(self, req):
         if req.get("unit") != self.unit:
             raise Refused(EXPIRED)
@@ -343,11 +431,15 @@ class Robot:
             not isinstance(rooms, list)
             or type(value) is not int
             or (rooms and op != "start")
-            or (value and op not in ("fan", "water"))
+            or (value and op not in ("fan", "water", *OPTIONS))
         ):
             raise Refused(UNSUPPORTED)
         if op in ("poll", "refresh"):
             return await self.read(op == "refresh")
+        if op in OPTIONS:
+            return await self.set_option(op, value)
+        if op == "rrTarget":
+            return await self.target(req.get("args", {}))
         if op == "rrFloors":
             return await self.floors()
         if op == "rrFloor":

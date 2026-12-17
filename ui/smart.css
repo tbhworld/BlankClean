@@ -257,7 +257,18 @@
     0 100%
   );
 }
-#robotName,
+#robotName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+#robotName.longName {
+  font-size: clamp(24px, 2.85vw, 42px);
+  line-height: 1.17;
+}
 .bot strong,
 #brandName,
 #modalTitle {

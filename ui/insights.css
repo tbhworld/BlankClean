@@ -10,7 +10,7 @@
   }
 }
 #compat {
-  width: 580px;
+  width: 620px;
   max-height: calc(100vh - 42px);
 }
 #compat[open] {
@@ -25,6 +25,7 @@
   margin: 5px 0;
 }
 #compatHead > span {
+  flex: none;
   display: grid;
   place-items: center;
   background: var(--select);
@@ -39,12 +40,18 @@
 }
 #compatHead h3 {
   font-size: 17px;
+  text-wrap: balance;
+}
+#compatHead > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 #compatHead p,
 #compat #capNote {
   margin: 2px 0;
 }
 #compatHead b {
+  flex: none;
   margin-left: auto;
   color: var(--accent);
   font-size: 13px;
@@ -55,9 +62,38 @@
 }
 #capList {
   overflow: auto;
-  max-height: min(46vh, 396px);
-  padding-right: 5px;
+  overscroll-behavior: contain;
+  min-height: 0;
+  max-height: min(56vh, 480px);
   scrollbar-width: thin;
+  background: var(--surface);
+  padding: 0 18px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+}
+#capList:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#capFooter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  flex: none;
+}
+#capScroll {
+  margin: 0 0 0 auto;
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--select);
+  color: var(--accent);
+}
+#capScroll.atEnd .ico {
+  transform: rotate(180deg);
 }
 .capRow {
   display: grid;
@@ -555,7 +591,7 @@
 #activity #yearStats > div {
   min-width: 0;
 }
-#capList:has(.capRow[data-key]) {
+#capList[data-page="read"] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 20px;
@@ -572,3 +608,60 @@
 #healthText p {
   display: block;
 }
+#capScan {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--select);
+  padding:8px 10px 8px 14px;
+  border-radius:14px;
+  font-size:13px;
+  font-weight:550;
+  gap:10px;
+}
+#capScan button {
+  flex: none;
+  margin: 0;
+  width: 112px;
+  min-height: 32px;
+  padding:7px 12px;
+  background:var(--accent);
+  color:white;
+  border-radius:10px;
+}
+#capList[data-page="control"] {
+  padding-bottom: 8px;
+}
+#capList h4 {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:16px 0 11px;
+  margin:0;
+  font-size:14px;
+}
+#capList h4 .ico { width:17px; height:17px; color:var(--accent) }
+.capTags { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); padding-bottom:16px }
+.capTags span {
+  padding:6px 10px;
+  border-radius:8px;
+  font-size:13px;
+  background:var(--block);
+  font-weight:500;
+}
+#capList[data-page="control"] .capRow { grid-template-columns: minmax(0,1fr) auto; padding:10px 0 }
+#capList[data-page="control"] .capRow:last-child, .capTags:last-child { border-bottom:none }
+#capList[data-page="control"] .capRow .listed { color:var(--soft) }
+#compat #capScan:has(button[hidden]) { padding:0; color:var(--soft); background:none; font-weight:450 }
+@media (max-height: 710px) {
+  #compat[open] { gap: 10px; padding: 18px 22px; }
+  #compatHead { margin: 0; }
+  #capList h4 { padding: 12px 0 9px; }
+  .capTags { padding-bottom: 12px; }
+}
+#settingsList:has(h3) { row-gap:10px }
+#settingsList h3 { margin-top:1px; padding-top:9px }
+.tuneProfiles { display:flex; grid-column:1/-1; gap:7px }
+.tuneProfiles button { flex:1; padding:7px 5px; background:var(--select); color:var(--accent); font-weight:550; border-radius:11px; font-size:12px }
+#settingsList:has(.tuneProfiles) { max-height: min(52vh, calc(100vh - 322px)); overflow:auto; row-gap:7px }
+#settingsList:has(.tuneProfiles) label { margin:3px 0 }

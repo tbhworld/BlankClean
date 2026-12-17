@@ -9,6 +9,7 @@ from eufy_mqtt.api import EufyCloud, EufyMqtt
 from partners import Entry, Failure, Partner, client
 
 ACTIONS = {
+    "spot": proto.START_SPOT_CLEAN,
     "start": proto.START_AUTO_CLEAN,
     "pause": proto.PAUSE_TASK,
     "resume": proto.RESUME_TASK,
@@ -38,6 +39,7 @@ def readings(dps):
 
 
 class Eufy(Partner):
+    commands = tuple(ACTIONS)
     mqtt = True
     interval = 60
     broker = None
@@ -115,6 +117,10 @@ class Eufy(Partner):
         return readings(self.dps)
 
     async def command(self, op):
+        if op == "spot":
+            state = await self.status(True)
+            if state["status"] != 1 or state.get("faults"):
+                raise Failure("unsupported")
         await self.broker.send({"152": proto.mode_ctrl(ACTIONS[op])})
 
     async def close(self):

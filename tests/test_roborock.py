@@ -96,6 +96,43 @@ class Transcript(unittest.IsolatedAsyncioTestCase):
         self.user = {"account": "name@example.invalid"}
         self.transcript = [{"op": "verify", "code": "002354"}, {"op": "select", "index": 1, "save": True}]
 
+    async def test_v1_emits_no_motion_until_fresh_checked_target(self):
+        bot = rr.Robot(self.dev)
+        self.api.sound_volume = Obj(volume=60, refresh=AsyncMock(), set_volume=AsyncMock())
+        self.api.child_lock = Obj(lock_status=0, refresh=AsyncMock(), enable=AsyncMock())
+        self.api.led_status = Obj(status=4, refresh=AsyncMock())
+        state = await bot.read()
+        self.assertEqual((state["volume"], state["childLock"]), (60, 0))
+        self.assertNotIn("led", state["writes"])
+        self.api.command.send.assert_not_awaited()
+        for key, value in [("led", 1), ("volume", 101), ("childLock", True)]:
+            with self.assertRaises(rr.Refused):
+                await bot.request(dict(unit=self.unit, op=key, value=value))
+        await bot.request(dict(unit=self.unit, op="volume", value=40))
+        self.api.sound_volume.set_volume.assert_awaited_once_with(40)
+        await bot.request(dict(unit=self.unit, op="childLock", value=1))
+        self.api.child_lock.enable.assert_awaited_once()
+        plan = await bot.fetch_map()
+        args = dict(kind="goto", coords=[4, 6], revision=plan["revision"], floor=0)
+        for changes in (dict(floor=1), dict(coords=[1, 2]), dict(coords=[3, -1]),
+                        dict(revision="stale"), dict(kind="clean"), dict(coords=[True, 6])):
+            with self.assertRaises(rr.Refused):
+                await bot.target({**args, **changes})
+        with patch.object(bot, "fetch_map", return_value={**plan, "scene": {
+            **plan["scene"], "restricted": [[[3, 5], [5, 5], [5, 7], [3, 7]]]
+        }}):
+            with self.assertRaises(rr.Refused):
+                await bot.target(args)
+        self.api.status.state = 5
+        with self.assertRaises(rr.Refused):
+            await bot.target(args)
+        self.api.status.state = 8
+        self.api.command.send.assert_not_awaited()
+        await bot.request(dict(unit=self.unit, op="rrTarget", args=args))
+        self.api.command.send.assert_awaited_once_with(rr.Cmd.APP_GOTO_TARGET, [20200, 20450])
+        await bot.target(dict(args, kind="clean", coords=[3, 2, 14, 14]))
+        self.api.command.send.assert_awaited_with(rr.Cmd.APP_ZONED_CLEAN, [[20150, 20050, 20700, 20650, 1]])
+
     async def execute(self, req, steps):
         lines = io.StringIO("".join(json.dumps(s) + "\n" for s in steps))
         output = []

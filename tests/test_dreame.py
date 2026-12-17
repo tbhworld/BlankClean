@@ -264,6 +264,18 @@ class UltraProfiles(unittest.TestCase):
     def request(self, op, **extra):
         return self.robot.request({"unit": "selected", "op": op, **extra})
 
+    def test_fine_wetness_requires_a_live_gen5_read(self):
+        with self.assertRaises(dreame.Failure):
+            self.request("wetness", value=21)
+        self.robot.values.update(dreame.readings([{"siid": 28, "piid": 1, "value": 21}]))
+        for value in (0, 33, True):
+            with self.assertRaises(dreame.Failure):
+                self.request("wetness", value=value)
+        self.api.send.return_value = [{"code": 0}]
+        self.request("wetness", value=30)
+        self.assertEqual(self.robot.values["water"], 3)
+        self.assertEqual(self.api.send.call_args.args[1][0]["value"], 30)
+
     def test_zone_stamp_bounds_fresh_floor_and_exact_payload(self):
         rows = [dict(ROWS[0], value=2), {"siid": 4, "piid": 4, "value": 2},
                 {"siid": 28, "piid": 1, "value": 16}]

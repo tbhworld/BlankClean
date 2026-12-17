@@ -924,6 +924,7 @@ const atlas = (() => {
     }
     dispose(scene)
     layer = zoneMesh = null
+    camera = null // Wait for draw() to project the new frame before accepting a point.
     frame = archive || (demo ? sample() : real)
     window.worldUI?.setup(frame, !!archive)
     const r = Math.max(frame.width, frame.height)
@@ -978,10 +979,19 @@ const atlas = (() => {
       el(id).setAttribute('aria-pressed', String(active))
     }
     if (broken) tilted = false
-    for (const id of ['rotate', 'zone', 'replay', 'heat']) if (broken) el(id).disabled = true
     el('atlasTools').hidden = !has
     el('labButton').hidden = !!archive || mode === 'zone' || mode === 'replay' || (!has && !offline.active)
-    el('zone').disabled = broken || !has || !!archive || !!real?.offline || !supports('zone')
+    const zoneBlocked = broken || !has || !!archive || !!real?.offline || !supports('zone') ||
+      (data.provider === 'roborock' && !real?.stamp)
+    // Exiting a map tool can restore 2D and skip the 3D rendering pass.
+    const path = archive ? archive.path?.length : demo || real?.path?.length
+    for (const k of ['heat', 'zone', 'replay']) {
+      const active = k === mode
+      el(k).disabled = k === 'zone' ? zoneBlocked : broken || !path || (!!archive && k !== 'replay')
+      el(k).classList.toggle('selected', active)
+      el(k).setAttribute('aria-pressed', String(active))
+    }
+    window.pointUI?.sync()
     el('viewport').hidden = show
     stageEl.hidden = !show
     el('tilt').classList.toggle('selected', show)
@@ -1019,13 +1029,6 @@ const atlas = (() => {
       sync()
       toast(tr('3D недоступно. Включён вид сверху.'))
       return
-    }
-    for (const k of ['heat', 'zone', 'replay']) {
-      el(k).disabled =
-        (k === 'zone' && (frame.offline || !supports('zone'))) ||
-        (k !== 'zone' && !frame.path?.length) ||
-        (!!archive && k !== 'replay')
-      el(k).classList.toggle('selected', k === mode)
     }
   }
   function pause() {
@@ -1108,7 +1111,7 @@ const atlas = (() => {
     }
     tick = requestAnimationFrame(go)
   }
-  function floorPoint(e) {
+  function floorPoint(e, strict = false) {
     const r = stageEl.getBoundingClientRect(),
       ray = new T.Raycaster()
     ray.setFromCamera(
@@ -1117,6 +1120,7 @@ const atlas = (() => {
     )
     const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3())
     if (!p) return [-1, -1]
+    if (strict) return [p.x,p.z]
     return [Math.max(0, Math.min(frame.width - 1, p.x)), Math.max(0, Math.min(frame.height - 1, p.z))]
   }
   function drawBox(...active) {
@@ -1191,7 +1195,8 @@ const atlas = (() => {
       mode === 'zone' &&
       !!box &&
       !frame?.offline &&
-      stamp === frame?.stamp &&
+      stamp === frame?.stamp && supports('zone') &&
+      (data.provider !== 'roborock' || (frame === real && !!stamp && data.floor === frame.floor && data.cloud)) &&
       online &&
       !busy &&
       !awaiting &&
@@ -1220,6 +1225,7 @@ const atlas = (() => {
     }
     stageEl.setPointerCapture(e.pointerId)
     if (mode === 'zone' && !sliding) {
+      if (!camera) return
       if (start) return
       const limit = profile()?.controls?.zoneLimit || 1
       if (limit > 1 && box) {
@@ -1324,6 +1330,12 @@ const atlas = (() => {
       if (demo) {
         simulate('start', 0, boxes)
         demoBox = boxes[0]
+      } else if (data.provider === 'roborock') {
+        const [x,y,w,h]=chosen
+        await invoke('roborock_tool', { op:'rrTarget', unit:robot, args:{
+          revision:ticket, floor:frame.floor, kind:'clean', coords:[x,y,x+w,y+h].map(Math.round)
+        }})
+        accepted = true
       } else {
         await engineering.request('zone', 'clean_zone', { stamp, area, unit: data.unit, ...(additional.length ? { additional } : {}) })
         accepted = true
@@ -1484,6 +1496,7 @@ const atlas = (() => {
       paint()
     },
     reset() {
+      window.pointUI?.close()
       window.worldUI?.reset()
       followReset()
       flatAngle = 0
@@ -1518,6 +1531,52 @@ const atlas = (() => {
       tabTo('map')
       setMode('replay')
       playback()
+    },
+    get pointReady() {
+      return current==='map' && mode==='live' && !broken && !archive && !markings.active &&
+        !remoteView && !following() && !window.worldUI?.moving && (demo || (!!real && !real.offline && !!mapSrc &&
+          (data.provider !== 'roborock' || (!!real.stamp && data.floor===real.floor))))
+    },
+    pointAt(e) {
+      if(!this.pointReady) return
+      if(tilted) return camera && (demo || real===frame) ? floorPoint(e,true) : null
+      const g = this.floorPlan, plane=el('plane'), r=plane.getBoundingClientRect()
+      const w=plane.clientWidth,h=plane.clientHeight
+      // Invert the actual CSS matrix (also works during a rotation transition).
+      const local = new DOMPoint(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,0,0)
+        .matrixTransform(new DOMMatrix(getComputedStyle(plane).transform).inverse())
+      const scale=demo?Math.min(w/g.width,h/g.height):flatScale(w,h)
+      return [g.width/2+local.x/scale,g.height/2+local.y/scale]
+    },
+    projectPoint([x,y]) {
+      if(!this.pointReady) return null
+      const g=this.floorPlan
+      const r=el(tilted?'arena':'plane').getBoundingClientRect()
+      if(tilted){
+        if(!camera || (!demo && frame!==g)) return null
+        const p = new T.Vector3(x,0,y).project(camera)
+        if(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1) return null
+        return {clientX:r.left+(p.x+1)*r.width/2,clientY:r.top+(1-p.y)*r.height/2}
+      }
+      const plane=el('plane'),w=plane.clientWidth,h=plane.clientHeight
+      const scale=demo?Math.min(w/g.width,h/g.height):flatScale(w,h)
+      const delta=new DOMPoint((x-g.width/2)*scale,(y-g.height/2)*scale,0,0)
+        .matrixTransform(new DOMMatrix(getComputedStyle(plane).transform))
+      return {clientX:r.left+r.width/2+delta.x,clientY:r.top+r.height/2+delta.y}
+    },
+    previewPointZone([x,y]) {
+      if(!this.pointReady || !supports('zone') || el('zone').disabled) return
+      const g=this.floorPlan
+      const size=Math.min(Math.round(1500/g.mm),g.width-1,g.height-1)
+      if(size*g.mm<500) return toast(tr('Выберите пол от 50 × 50 см'))
+      const left = Math.max(0,Math.min(g.width-1-size,Math.round(x-size/2)))
+      const top = Math.max(0,Math.min(g.height-1-size,Math.round(y-size/2)))
+      setMode('zone')
+      if (!scene || !frame || mode!=='zone' || (!demo && frame!==g)) return
+      stamp=frame.stamp
+      box=[left,top,size,size]
+      drawBox(...box)
+      zoneSummary()
     },
     get floorPlan() {
       return demo ? sample() : real

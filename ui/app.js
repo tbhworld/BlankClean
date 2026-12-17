@@ -446,6 +446,7 @@ function moveDemo() {
 function simulate(op, v = 0, list = []) {
   if (['water', 'fan', 'mode', 'times'].includes(op)) {
     data[op] = v
+    if (op === 'water' && writable('wetness')) data.wetness = [0,5,16,27][v]
     return
   }
   if (op === 'locate') {
@@ -506,6 +507,7 @@ async function poll(manual = false, force = false) {
     cycle = commandCycle,
     started = performance.now()
   polling = true
+  window.compatUI?.syncCheck()
   if (data.viaXiaomi) lastCloudPoll = Date.now()
   lanUI.paint()
   try {
@@ -843,7 +845,11 @@ async function refreshMap(manual = false) {
         data.floorSaved = saved
       }
       if (floor !== data.floor) selected = []
-      if (data.provider === 'roborock') window.rrPanelUI?.map(scene, floor, revision)
+      if (data.provider === 'roborock') {
+        scene.stamp = revision
+        scene.floor = floor
+        window.rrPanelUI?.map(scene, floor, revision)
+      }
       data.floor = floor
       data.rooms = rooms
       normalizeRooms(data)

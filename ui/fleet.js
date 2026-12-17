@@ -52,6 +52,7 @@ for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModel
       faults: [2, 2],
       ...(d9 ? {} : { mode: [4, 23] }),
       fan: [4, 4],
+      ...(layout === 'gen5' ? { wetness: [28, 1] } : {}),
       water: d9 ? [4, 5] : packed ? [4, 23] : [28, 1],
       brush: [9, 2],
       brushHours: [9, 1],
@@ -75,6 +76,7 @@ for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModel
       ...(d9 ? {} : { mode: packed ? [1, 2, 3] : [1, 2, 3, 4] }),
       fan: [1, 2, 3, 4],
       water: [1, 2, 3],
+      ...(layout === 'gen5' ? { wetness: Array.from({ length: 32 }, (_, i) => i + 1) } : {}),
     },
     map: kind,
   }
@@ -102,13 +104,15 @@ function registerRobot(d) {
     const name = vendorName(d.provider)
     const raw = d.model
     d.model = d.provider + '.cloud.' + raw
-    const commands = ['start', 'pause', 'stop', 'home', 'resume'].filter((k) => d.commands?.includes(k))
-    const reported = ['status', 'battery', 'time', 'area', 'faults'].filter((k) => d.reported?.includes(k))
+    const commands = ['start', 'pause', 'stop', 'home', 'resume', ...(d.provider === 'eufy' ? ['spot'] : [])].filter((k) => d.commands?.includes(k))
+    const writes = Object.fromEntries(Object.entries(d.writes || {}).filter(([k, values]) =>
+      ['fan', 'water', 'childLock', 'volume', 'boost'].includes(k) && Array.isArray(values) && d.reported?.includes(k)))
+    const reported = ['status', 'battery', 'time', 'area', 'faults', ...Object.keys(writes)].filter((k) => d.reported?.includes(k))
     models[d.model] = {
       name: d.provider === 'ecovacs' ? 'ECOVACS DEEBOT' : d.provider === 'eufy' ? 'Eufy ' + raw : name,
       kind: d.provider,
       map: null,
-      writes: {},
+      writes,
       actions: Object.fromEntries(commands.map((k) => [k, [k]])),
       read: Object.fromEntries(reported.map((k) => [k, [k]])),
     }
@@ -131,7 +135,7 @@ function registerRobot(d) {
   d.model = raw.replace('.vacuum.', '.cloud.')
   const basic = ['start', 'pause', 'resume', 'home', 'stop', 'locate', 'rooms']
   const enabled = d.protocol === 'B01' ? basic.filter((k) => d.commands?.includes(k)) : basic
-  const actions = [...enabled, ...(d.station || []).filter((key) => Object.hasOwn(dockNames, key))]
+  const actions = [...enabled, ...(d.protocol === 'V1' && d.targets ? ['goto', 'zone'] : []), ...(d.station || []).filter((key) => Object.hasOwn(dockNames, key))]
   const fields = [
     'status',
     'battery',
@@ -146,6 +150,7 @@ function registerRobot(d) {
     'brushHours',
     'sideHours',
     'filterHours',
+    ...Object.keys(d.writes || {}),
   ]
   const name = d.product || models[raw]?.name || raw.split('.').pop().toUpperCase()
   models[d.model] = {
@@ -488,6 +493,7 @@ const fleet = (() => {
         delete data[key]
     }
     if (!supports('rooms')) data.rooms = []
+    if (profile().writes.wetness) data.wetness = 16
     if (profile().controls?.demo) {
       for (const [key, options] of Object.entries(profile().writes))
         data[key] ??= profile().bools.includes(key) ? false : options[0]
@@ -506,8 +512,7 @@ const fleet = (() => {
   }
   function paint() {
     const p = profile(),
-      id = modelId(),
-      original = id === baseModel
+      id = modelId()
     if (!demo && data.unit && bots.has(data.unit))
       Object.assign(bots.get(data.unit), { online, battery: data.battery, status: data.status })
     if (panel.open && directory.hidden) cards()
@@ -519,19 +524,18 @@ const fleet = (() => {
     byId('fleetBtn').title = many
       ? tr('Выбран ') + p.name + ' · ' + shortId + tr(' — Мои роботы')
       : tr('Мои роботы')
-    byId('robotName').textContent = (!demo && bots.get(data.unit)?.alias) || p.name
+    const heading = byId('robotName')
+    const name = (!demo && bots.get(data.unit)?.alias) || p.name
+    heading.textContent = heading.title = name
+    heading.classList.toggle('longName', name.length > 32)
     $('.model h2').textContent = p.name
     const show = byId('showroom')
     if (id !== lastViewer) {
       lastViewer = id
-      $('.product').hidden = !original
-      show.hidden = original
-      if (original) showroom.clear(show)
-      else showroom.show(show, id)
-      byId('partsBtn').innerHTML = icon('scan') + (original ? tr('Устройство') : tr('Профиль'))
-      byId('partsBtn').title = original
-        ? tr('Посмотреть устройство и датчики')
-        : tr('Посмотреть профиль робота')
+      show.hidden = false
+      showroom.show(show, id)
+      byId('partsBtn').innerHTML = icon('scan') + tr('Устройство')
+      byId('partsBtn').title = tr('Посмотреть устройство и датчики')
     }
     const hasMap = !!p.map
     for (const el of [byId('quickMap'), $('[data-page=map]'), byId('target')]) el.hidden = !hasMap

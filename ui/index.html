@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>BlankClean v1.6.0</title>
+    <title>BlankClean v1.6.1</title>
     <script defer src="english.js"></script>
     <script defer src="edition.js"></script>
     <script defer src="insights.en.js"></script>
@@ -70,6 +70,8 @@
     <script defer src="accounts.js"></script>
     <link rel="stylesheet" href="pilot.css" />
     <script defer src="pilot.js"></script>
+    <script defer src="points.js"></script>
+    <link rel="stylesheet" href="points.css" />
   </head>
   <body>
     <header data-tauri-drag-region>
@@ -140,8 +142,12 @@
         <button data-cap="read">Показания</button>
         <button data-cap="map">Карта и облако</button>
       </div>
-      <div id="capList"></div>
-      <p class="note" id="capNote"></p>
+      <div id="capScan"><span id="capSummary" role="status"></span><button id="capCheck"></button></div>
+      <div id="capList" tabindex="0" role="region" aria-labelledby="capSummary"></div>
+      <div id="capFooter">
+        <p class="note" id="capNote"></p>
+        <button id="capScroll" aria-controls="capList" hidden><i>arrow-down</i></button>
+      </div>
     </dialog>
     <dialog id="reportView">
       <div class="modalTitle">
@@ -170,11 +176,6 @@
           </div>
           <div class="studio">
             <div class="viewer" id="showroom" hidden></div>
-            <div class="product">
-              <div class="sonar"></div>
-              <div class="floorShadow"></div>
-              <img alt="Схема робота-пылесоса" src="vacuum.svg" draggable="false" />
-            </div>
           </div>
           <div class="shortcuts">
             <button id="myBots"><i>grid-2x2</i>Мои роботы</button>
@@ -254,10 +255,13 @@
               <button id="managePlan"><i>map</i>План на Mac</button>
             </div>
             <div class="cluster">
+              <button id="mapPoint" hidden><i>map-pin</i></button>
               <button id="markingPan" hidden><i>move-3d</i></button>
               <button id="center" title="Центрировать карту"><i>focus</i></button>
             </div>
           </div>
+          <section id="pointMenu" hidden></section>
+          <div id="pointMarker" hidden></div>
           <div id="mapHint" hidden></div>
           <div id="scrub" class="cluster" hidden>
             <button id="rate">1×</button><button id="playback" title="Запуск и пауза повтора"><i>play</i></button
@@ -868,24 +872,20 @@
       </section>
       <p id="macMsg" role="status"></p>
     </dialog>
-    <dialog id="partsDialog" aria-label="Устройство S40 Pro">
+    <dialog id="partsDialog" aria-label="Устройство">
       <div class="modalTitle">
         <h2>Устройство S40 Pro</h2>
         <button id="closeParts" aria-label="Закрыть" title="Закрыть"><i>x</i></button>
       </div>
-      <div class="explorer">
-        <div class="partImage">
-          <img src="vacuum.svg" alt="Схема робота-пылесоса" draggable="false" />
-          <button data-hardware="0" aria-label="Лазерный дальномер">1</button>
-          <button data-hardware="1" aria-label="Салфетки">2</button>
-          <button data-hardware="2" aria-label="Боковая щётка">3</button>
+      <div class="partImage">
+        <div id="partStage">
+          <div class="viewer" id="partView"></div>
+          <small id="partTip"></small>
         </div>
-      </div>
-      <div id="hotSelect" class="seg">
-        <button data-hardware="0">Лидар</button><button data-hardware="1">Салфетки</button
-        ><button data-hardware="2">Щётка</button><button data-hardware="3">ИК-датчик</button>
+        <div id="hotSelect"></div>
       </div>
       <div id="explanation" aria-live="polite"></div>
+      <div id="partActions"></div>
     </dialog>
     <dialog id="rrPanel">
       <div class="modalTitle">

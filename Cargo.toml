@@ -1,6 +1,6 @@
 [package]
 name = "blankclean"
-version = "1.6.0"
+version = "1.6.1"
 authors = ["tbhworld"]
 description = "Desktop controller for compatible robot vacuums"
 homepage = "https://github.com/tbhworld/BlankClean"

@@ -8,7 +8,7 @@ from deebot_client.api_client import ApiClient
 from deebot_client.authentication import Authenticator, create_rest_config
 from deebot_client.capabilities import DeviceType
 from deebot_client.event_bus import EventBus
-from deebot_client.events import BatteryEvent, StateEvent
+from deebot_client.events import BatteryEvent, StateEvent, ChildLockEvent, CarpetAutoFanBoostEvent, VolumeEvent
 from deebot_client.exceptions import DeviceVerificationRequiredError
 from deebot_client.models import AccountCredentials, CleanAction, State
 from deebot_client.util import md5
@@ -89,6 +89,16 @@ class Ecovacs(Partner):
     async def select(self, device):
         self.cap = device.static.capabilities
         self.api = device.api
+        self.options = {
+            k: (cap, event)
+            for k, event, attr in (
+                ("childLock", ChildLockEvent, "child_lock"),
+                ("boost", CarpetAutoFanBoostEvent, "carpet_auto_fan_boost"),
+                ("volume", VolumeEvent, "volume"),
+            )
+            if (cap := getattr(self.cap.settings, attr, None)) is not None
+        }
+        self.writes = {}
         self.events = EventBus(self.send, self.cap)
 
     async def send(self, cmd):
@@ -96,6 +106,10 @@ class Ecovacs(Partner):
 
     async def status(self, fresh):
         # A previous event is not evidence that the unit answered this poll.
+        # The SDK coalesces equal events. Scope the cache to this poll so that
+        # unchanged settings remain visible and missing replies never look fresh.
+        await self.events.teardown()
+        self.events = EventBus(self.send, self.cap)
         result = {}
         for event in (StateEvent, BatteryEvent):
             commands = self.cap.get_refresh_commands(event)
@@ -107,7 +121,36 @@ class Ecovacs(Partner):
                 result["status"] = STATUS.get(value.state, 0)
             else:
                 result["battery"] = value.value
+        self.writes.clear()
+        if fresh and "status" in result:
+            async def read(key, event):
+                try:
+                    async with asyncio.timeout(3):
+                        replies = await asyncio.gather(*(self.send(c) for c in self.cap.get_refresh_commands(event)))
+                    if not any(getattr(r, "device_reached", False) for r in replies):
+                        return
+                    value = self.events.get_last_event(event)
+                    if value is None:
+                        return
+                    if event is VolumeEvent:
+                        if value.maximum != 100 or type(value.volume) is not int or not 0 <= value.volume <= 100:
+                            return
+                        result[key] = value.volume
+                        self.writes[key] = [0, 100]
+                    elif type(value.enabled) is bool:
+                        result[key] = int(value.enabled)
+                        self.writes[key] = [0, 1]
+                except (TimeoutError, AttributeError, ValueError, TypeError):
+                    return
+            await asyncio.gather(*(read(k, event) for k, (_, event) in self.options.items()), return_exceptions=True)
         return result
+
+    async def setting(self, key, value):
+        if key not in self.writes:
+            raise Failure("unsupported")
+        cmd = self.options[key][0].set(value if key == "volume" else bool(value))
+        if not (await self.send(cmd)).device_reached:
+            raise Failure("unreachable")
 
     async def command(self, op):
         cmd = self.cap.charge.execute() if op == "home" else self.cap.clean.action.command(CleanAction(op))

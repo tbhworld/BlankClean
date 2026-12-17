@@ -2,7 +2,33 @@
 window.compatUI = (() => {
   const t = phrase,
     modal = $('#compat'),
-    list = $('#capList')
+    list = $('#capList'),
+    scrollButton = $('#capScroll'),
+    check = $('#capCheck')
+  let checking = false
+  function syncCheck() {
+    if (!modal.open) return
+    check.hidden = demo
+    check.disabled = demo || checking || authBusy || busy || polling || armed || engineering.reading
+    check.textContent = checking ? t('Проверяю…', 'Checking…') : t('Проверить', 'Check now')
+  }
+  function scrollState() {
+    if (!modal.open) return
+    const end = list.scrollHeight - list.clientHeight
+    scrollButton.hidden = end <= 1
+    const bottom = list.scrollTop >= end - 1
+    scrollButton.classList.toggle('atEnd', bottom)
+    scrollButton.title = bottom ? t('К началу списка', 'Back to top') : t('Показать ещё', 'Show more')
+    scrollButton.setAttribute('aria-label', scrollButton.title)
+  }
+  scrollButton.onclick = () => {
+    list.scrollTop = scrollButton.classList.contains('atEnd')
+      ? 0
+      : list.scrollTop + Math.max(1, list.clientHeight - 48)
+    scrollState()
+  }
+  list.addEventListener('scroll', scrollState, { passive: true })
+  new ResizeObserver(scrollState).observe(list)
   const baseFields = {
     status: t('Состояние', 'State'),
     battery: t('Заряд', 'Charge'),
@@ -29,6 +55,10 @@ window.compatUI = (() => {
     water: tr('Подача воды'),
     times: t('Проходы', 'Passes'),
     volume: tr('Громкость'),
+    led: t('Подсветка кнопок', 'Button lights'),
+    childLock: t('Блокировка кнопок', 'Child lock'),
+    gentle: t('Бережный объезд препятствий', 'Collision avoidance'),
+    wetness: t('Влажность салфеток', 'Mop moisture'),
     carpet: tr('Ковры'),
     boost: tr('Усиление на коврах'),
     avoid: tr('Обход препятствий'),
@@ -66,60 +96,107 @@ window.compatUI = (() => {
       : online
         ? isAccount(p.kind)
           ? vendorName(p.kind)
-          : data.viaXiaomi ? 'Xiaomi Home' : 'Wi-Fi'
+          : data.viaXiaomi
+            ? 'Xiaomi Home'
+            : 'Wi-Fi'
         : tr('Нет связи')
     for (const b of $$('[data-cap]')) {
       const on = page === b.dataset.cap
       b.classList.toggle('selected', on)
       b.setAttribute('aria-pressed', String(on))
     }
+    const known = Object.keys(p.writes)
+    const received = known.filter((k) => writable(k))
+    const live = !demo && online
+    syncCheck()
+    $('#capSummary').textContent = demo
+      ? t('Демо · по профилю', 'Demo · profile only')
+      : !online
+        ? t('Последний опрос', 'Last poll')
+        : t('Получено показаний', 'Readings received') +
+          ' · ' +
+          Object.keys(p.read).filter((k) => wasRead(k) && data[k] != null).length +
+          (known.length
+            ? '   ·   ' + t('Настройки', 'Settings') + ' ' + received.length + '/' + known.length
+            : '')
     const scroll = list.scrollTop
     list.replaceChildren()
     const no = t('Нет в профиле', 'Not in profile'),
       profileOnly = t('По профилю', 'In profile'),
       missing = t('Нет данных', 'No reading'),
       local = data.viaXiaomi ? 'Xiaomi Home' : t('По Wi-Fi', 'Local Wi-Fi')
-    const group = (title, keys) => {
-      const values = Object.entries(keys)
+    list.dataset.page = page
+    const section = (glyph, name) => {
+      const header = document.createElement('h4')
+      header.innerHTML = icon(glyph)
+      header.append(name)
+      list.append(header)
+    }
+    const group = (title, keys, glyph) => {
+      const names = Object.entries(keys)
         .filter(([k]) => supports(k))
         .map(([, label]) => label)
-      row(title, values.length ? values.join(' · ') : no, values.length ? 'available' : '')
+      if (!names.length) return
+      section(glyph, title)
+      const tags = document.createElement('div')
+      tags.className = 'capTags'
+      for (const name of names) {
+        const tag = document.createElement('span')
+        tag.textContent = name
+        tags.append(tag)
+      }
+      list.append(tags)
     }
     if (page === 'control') {
-      group(t('Основные команды', 'Basic controls'), {
-        start: t('Старт', 'Start'),
-        pause: tr('Пауза'),
-        resume: tr('Продолжить'),
-        stop: tr('Стоп'),
-        home: tr('На базу'),
-      })
-      group(t('Другие команды', 'Other controls'), {
-        ...p.controls?.jobs,
-        ...p.controls?.tools,
-        locate: t('Поиск', 'Locate'),
-        drive: t('Пульт', 'Remote'),
-        zone: t('Уборка зоны', 'Zone cleaning'),
-        spot: t('Точечно', 'Spot clean'),
-        skip: t('Пропуск комнаты', 'Skip room'),
-      })
-      group(t('Станция', 'Dock'), dockCommands(p))
-      const available = Object.keys(p.writes).filter((k) => writable(k))
-      row(
-        t('Настройки', 'Settings'),
-        available.length
-          ? available.map((k) => fields[k]).join(' · ')
-          : Object.keys(p.writes).length
+      group(
+        t('Основные команды', 'Basic controls'),
+        {
+          start: t('Старт', 'Start'),
+          pause: tr('Пауза'),
+          resume: tr('Продолжить'),
+          stop: tr('Стоп'),
+          home: tr('На базу'),
+        },
+        'play',
+      )
+      group(
+        t('Другие команды', 'Other controls'),
+        {
+          ...p.controls?.jobs,
+          ...p.controls?.tools,
+          locate: t('Поиск', 'Locate'),
+          drive: t('Пульт', 'Remote'),
+          goto: t('Поездка к точке', 'Go to point'),
+          zone: t('Уборка зоны', 'Zone cleaning'),
+          spot: t('Точечно', 'Spot clean'),
+          skip: t('Пропуск комнаты', 'Skip room'),
+        },
+        'gamepad-2',
+      )
+      group(t('Станция', 'Dock'), dockCommands(p), 'house')
+      if (known.length) section('sliders-horizontal', t('Настройки', 'Settings'))
+      for (const key of known) {
+        const ready = writable(key)
+        const value = data[key]
+        const detail = window.settingTitle?.(key, value)
+        const status = demo
+          ? profileOnly
+          : !ready
             ? missing
-            : no,
-        available.length ? 'available' : '',
-      )
-      const waiting = Object.keys(p.writes).filter((k) => !writable(k))
-      if (waiting.length)
-        row(t('Без ответа', 'No response'), waiting.map((k) => fields[k]).join(' · '), 'pending')
-      $('#capNote').textContent = t(
-        'Команды указаны по профилю. Их выполнение зависит от прошивки и состояния робота. Пробных запусков нет.',
-        'Commands come from the model profile. Availability depends on firmware and robot state. No commands were sent to test support.',
-      )
+            : !live
+              ? t('Последний опрос', 'Last poll')
+              : detail || t('Получено', 'Received')
+        row(fields[key] || key, status, demo ? 'listed' : !ready ? 'pending' : live ? 'available' : '', key)
+      }
+      $('#capNote').textContent = demo
+        ? t(
+            'В деморежиме показаны возможности профиля. Подключите робота для проверки.',
+            'Demo shows the model profile. Connect a robot to check its settings.',
+          )
+        : t(
+            'Команды взяты из профиля. Проверка только считывает настройки и показания.',
+            'Commands are listed by profile. Checking only reads settings and sensor values.',
+          )
     } else if (page === 'read') {
       const keys =
         p.kind === 'miio'
@@ -210,9 +287,13 @@ window.compatUI = (() => {
       row(t('Управление и показания', 'Controls and readings'), local, 'available')
       row(
         t('Уборка по комнатам', 'Room cleaning'),
-        !supports('rooms') ? no : roomsFromMap(p) && !data.cloud
-          ? t('Нужен Xiaomi Home', 'Needs Xiaomi Home')
-          : data.rooms?.length ? local : t('Нет списка комнат', 'No room list'),
+        !supports('rooms')
+          ? no
+          : roomsFromMap(p) && !data.cloud
+            ? t('Нужен Xiaomi Home', 'Needs Xiaomi Home')
+            : data.rooms?.length
+              ? local
+              : t('Нет списка комнат', 'No room list'),
         supports('rooms') && data.rooms?.length ? 'available' : '',
       )
       row(
@@ -247,6 +328,7 @@ window.compatUI = (() => {
       )
     }
     list.scrollTop = scroll
+    scrollState()
   }
   function show() {
     if (!modal.open) {
@@ -256,6 +338,16 @@ window.compatUI = (() => {
     paint()
     list.scrollTop = 0
   }
+  check.onclick = async () => {
+    checking = true
+    syncCheck()
+    try {
+      await poll(false, true)
+    } finally {
+      checking = false
+      paint()
+    }
+  }
   $('#featuresBtn').onclick = show
   for (const b of $$('[data-cap]'))
     b.onclick = () => {
@@ -263,5 +355,5 @@ window.compatUI = (() => {
       paint()
       list.scrollTop = 0
     }
-  return { paint, show }
+  return { paint, show, syncCheck }
 })()

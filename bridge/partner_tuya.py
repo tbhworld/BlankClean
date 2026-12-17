@@ -2,6 +2,7 @@
 
 import base64
 import io
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -134,7 +135,48 @@ class Tuya(Partner):
         self.device.status = values
         state = self.activity.read_device_status(self.device)
         status = 5 if values.get("pause") is True else STATES.get(state, 0)
-        return {"status": status, "battery": values.get("electricity", values.get("battery_percentage"))}
+        result = {"status": status, "battery": values.get("electricity", values.get("battery_percentage"))}
+        self.writes, self.options = {}, {}
+        # Require both a live value and an advertised writable DP with a known schema.
+        for key, code, labels in (
+            ("fan", "suction", {"quiet": 1, "gentle": 1, "normal": 2, "standard": 2, "strong": 3, "turbo": 3, "max": 4}),
+            ("water", "cistern", {"low": 1, "middle": 2, "normal": 2, "high": 3}),
+            ("childLock", "child_lock", None),
+            ("volume", "volume", None),
+        ):
+            spec = self.device.function.get(code)
+            current = values.get(code)
+            if not spec or current is None:
+                continue
+            try:
+                meta = json.loads(spec.values or "{}")
+                if not isinstance(meta, dict):
+                    continue
+                if spec.type == "Boolean" and key == "childLock" and type(current) is bool:
+                    choices = {0: False, 1: True}
+                elif (key == "volume" and spec.type == "Integer" and type(current) is int
+                      and [meta.get(k) for k in ("min", "max", "step")] == [0, 100, 1] and not meta.get("scale", 0)):
+                    choices = {i: i for i in range(101)}
+                elif spec.type == "Enum" and labels and isinstance(meta.get("range"), list):
+                    known = [v for v in meta["range"] if v in labels]
+                    choices = {labels[v]: v for v in known}
+                    if len(choices) < 2 or len(choices) != len(known):
+                        continue
+                else:
+                    continue
+                if current in choices.values():
+                    self.options[key] = code, choices
+                    self.writes[key] = [0, 100] if key == "volume" else sorted(choices)
+                    result[key] = next(k for k, v in choices.items() if v == current)
+            except (TypeError, ValueError, AttributeError):
+                continue
+        return result
+
+    async def setting(self, key, value):
+        if key not in self.options or value not in self.options[key][1]:
+            raise Failure("unsupported")
+        code, choices = self.options[key]
+        self.send([{"code": code, "value": choices[value]}])
 
     async def command(self, op):
         commands = (
@@ -142,6 +184,9 @@ class Tuya(Partner):
             if op == "resume"
             else self.actions.get_update_commands(self.device, ACTIONS[op])
         )
+        self.send(commands)
+
+    def send(self, commands):
         if not commands or any(c["code"] not in self.device.function for c in commands):
             raise Failure("unsupported")
         resp = self.manager.customer_api.post(
