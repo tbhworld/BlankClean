@@ -6,15 +6,15 @@ BlankClean announces a new release when the window is available. If you dismiss 
 
 ## Fedora and RPM
 
-An older build such as 1.4.3 can show a second password dialog after the first installation attempt fails. Cancel the prompts. For a manual upgrade, download the matching RPM from [BlankClean Releases](https://github.com/tbhworld/BlankClean/releases), check it against the release checksums, quit BlankClean, then open a terminal in the download folder. For the 1.6.0 x86-64 release, run
+An older build such as 1.4.3 can show a second password dialog after the first installation attempt fails. Cancel the prompts. For a manual upgrade, download the matching RPM from [BlankClean Releases](https://github.com/tbhworld/BlankClean/releases), check it against the release checksums, quit BlankClean, then open a terminal in the download folder. For the 1.6.1 x86-64 release, run
 
 ```sh
-sudo dnf install ./BlankClean-1.6.0-1.x86_64.rpm
+sudo dnf install ./BlankClean-1.6.1-1.x86_64.rpm
 ```
 
 From 1.6.0 onward, choose **Save RPM** in Updates. BlankClean verifies the Tauri signature, saves the file to Downloads and shows the exact command to use. It never prompts for an administrator password or restarts for an RPM install. DNF may request authentication in the terminal.
 
-The Tauri signature and RPM OpenPGP signature serve different verifiers. BlankClean 1.6.0 has no embedded OpenPGP signature. If local policy requires one, keep signature checking enabled. Use the AppImage or wait for an RPM signed with a trusted key.
+The Tauri signature and RPM OpenPGP signature serve different verifiers. BlankClean 1.6.1 has no embedded OpenPGP signature. If local policy requires one, keep signature checking enabled. Use the AppImage or wait for an RPM signed with a trusted key.
 
 ## Stable release checklist
 

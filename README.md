@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean-macOS-arm64.zip"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/mac-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/mac-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/mac-dark.png"><img src="docs/art/mac-light.png" width="31.3%" alt="Download for macOS · Apple silicon"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_x64-setup.exe"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/win-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/win-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/win-dark.png"><img src="docs/art/win-light.png" width="31.3%" alt="Download for Windows · x64"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_amd64.AppImage"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/linux-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/linux-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/linux-dark.png"><img src="docs/art/linux-light.png" width="31.3%" alt="Download for Linux · AppImage"></picture></a>
+  <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-macOS-arm64.zip"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/mac-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/mac-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/mac-dark.png"><img src="docs/art/mac-light.png" width="31.3%" alt="Download for macOS · Apple silicon"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64-setup.exe"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/win-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/win-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/win-dark.png"><img src="docs/art/win-light.png" width="31.3%" alt="Download for Windows · x64"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.AppImage"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/linux-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/linux-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/linux-dark.png"><img src="docs/art/linux-light.png" width="31.3%" alt="Download for Linux · AppImage"></picture></a>
 </p>
 
 <p align="center">
@@ -84,21 +84,21 @@ Use the monitor icon to change the language. **Local network only** disables clo
 ## More details
 
 <details>
-<summary><strong>What’s new in 1.6.0</strong></summary>
+<summary><strong>What’s new in 1.6.1</strong></summary>
 
-**[Xiaomi Home away from home · Beta](docs/xiaomi.md)** — Sign in by QR and open **Connection → Control**. Auto prefers home Wi-Fi and switches to the cloud when the robot is out of reach. Existing connections stay on Wi-Fi until you change the setting.
+**Interactive 3D models.** Open **Overview → Hardware** and rotate the robot. Select a part to check its condition or jump to its settings. The Xiaomi S40 Pro, Dreame L50s Pro Ultra and Roborock S7 have updated illustrations. [View the side brush in demo mode](docs/site/guides/en-hardware.png).
 
-**Map insights → My plan** — Drag, copy, resize and rotate furniture, or undo your last change. The layout stays on your computer.
+**Check your robot.** Open **Overview → Features → Check now** to refresh readings without starting a cleaning job. BlankClean separates commands listed in the profile from settings reported by the robot.
 
-**Service and analytics** — Browse settings by topic, estimate replacement dates from wear history and view command results for each robot.
+**Map points.** Right-click a live 2D or 3D map to save a favorite spot or preview a small cleaning zone. Compatible [Roborock V1](docs/roborock.md) robots can also drive to a point after confirmation. Favorites stay on this computer.
 
-**[DEERMA X90 Ultra](docs/deerma.md)** — Adjust room settings on the 2D and 3D maps, change cleaning order, split rooms and merge adjacent rooms. Check the saved map in Xiaomi Home before cleaning. Thanks to [Sharkboy-j for PR #4](https://github.com/tbhworld/BlankClean/pull/4). The integrated build was tested with a simulator.
+**Device settings.** Compatible Dreamehome, MOVAhome and TROUVER robots offer 32 mop moisture levels. Roborock, ECOVACS and Tuya expose additional settings on supported devices. Some Eufy models support spot cleaning. New controls were tested in simulation. Availability depends on the robot and firmware.
 
-**Updates** — Alerts can appear after a dialog closes. If an older version asks for a password twice on Fedora, cancel and [upgrade with DNF](docs/updates.md#fedora-and-rpm).
+**Small windows.** Long names fit above the 3D model, dialog backgrounds are opaque and refreshing readings keeps the list in place.
 
 **Running 1.4.3 or later?** Open **Settings → Updates**. BlankClean checks GitHub at launch and every 30 minutes while open. You confirm installation. On 1.3 or earlier, download and install once. [How updates work](docs/updates.md)
 
-[Full release notes and downloads](https://github.com/tbhworld/BlankClean/releases/tag/v1.6.0)
+[Full release notes and downloads](https://github.com/tbhworld/BlankClean/releases/tag/v1.6.1)
 
 </details>
 
@@ -107,9 +107,9 @@ Use the monitor icon to change the language. **Local network only** disables clo
 
 | System | Package | Credential storage |
 | --- | --- | --- |
-| macOS 14+ · Apple silicon | [ZIP](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean-macOS-arm64.zip) | Keychain |
-| Windows x64 · WebView2 | [EXE](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_x64-setup.exe) or [MSI](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_x64_en-US.msi) | Credential Manager |
-| Linux x86-64 | [AppImage](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_amd64.AppImage), [DEB](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean_1.6.0_amd64.deb) or [RPM](https://github.com/tbhworld/BlankClean/releases/download/v1.6.0/BlankClean-1.6.0-1.x86_64.rpm) | Secret Service |
+| macOS 14+ · Apple silicon | [ZIP](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-macOS-arm64.zip) | Keychain |
+| Windows x64 · WebView2 | [EXE](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64-setup.exe) or [MSI](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64_en-US.msi) | Credential Manager |
+| Linux x86-64 | [AppImage](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.AppImage), [DEB](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.deb) or [RPM](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-1.6.1-1.x86_64.rpm) | Secret Service |
 
 The macOS build has an ad hoc signature and is not notarized. Windows installers have no publisher signature. On Linux, unlock Secret Service to save credentials. If storage is unavailable, you can still connect for this session.
 

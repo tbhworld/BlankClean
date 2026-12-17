@@ -1,4 +1,4 @@
-# Roborock · BlankClean 1.3
+# Roborock · BlankClean
 
 [Русский](#русский)
 
@@ -14,6 +14,8 @@ The account connection requires internet access. V1 commands can use local Wi-Fi
 
 - **Insights → History → Import from Roborock** requests up to 20 recent cleaning summaries for this robot. Completed runs update the rings, calendar and monthly report. Import skips duplicates and leaves existing local routes intact. The local ledger holds 250 runs. Imported records contain counters without maps or routes.
 - **Dock → Dock settings** requests the settings offered by the dock. Options can include automatic emptying, emptying power or frequency, mop washing and automatic drying. B01 exposes a subset of automatic emptying settings. Confirm changes while idle and verify the result in Roborock.
+- **Map → Map point** on compatible V1 robots lets you preview a cleaning zone or choose **Go here** to move without cleaning. Check the floor and marker before confirming. You can also right-click the map or save a favorite spot on this computer. Select it again if the map layout changes.
+- **Overview → Features → Check now** refreshes device readings. On supported V1 robots you can adjust volume, button lights, child lock or collision avoidance in **Advanced controls → Robot**.
 - **Map → Rooms** requires V1 and a live, segmented map with matching room IDs. Turn off map loading in **Connection** if desired.
 - **Map → Floors & zones** switches between existing V1 maps. Check the physical floor before confirming. This changes the active map on the robot and clears selected rooms.
 - To add a no-go zone or a virtual wall, choose two points or drag on the plan. Yellow shows the draft. Red shows existing restrictions. Keep a clear route to the dock. **Save to robot** asks for confirmation, then rechecks the map. The V1 command replaces the restriction list, so BlankClean sends the existing walls and zones along with the new one and checks the result. Maps with unsupported restrictions such as no-mop areas are read-only. Check the result in Roborock before retrying an unconfirmed change. Remove saved restrictions in the Roborock app.
@@ -30,6 +32,8 @@ Testing used simulated responses and a synthetic V1 map. Physical device validat
 
 - **Аналитика → История → Импорт из Roborock** запрашивает до 20 недавних сводок выбранного робота. Завершённые уборки попадают в кольца, календарь и отчёт за месяц. Повторы пропускаются. Существующие маршруты остаются на компьютере. Лимит истории составляет 250 записей. Карты и маршруты из Roborock не импортируются.
 - **Станция → Настройки станции** запрашивает доступные параметры. В зависимости от станции можно менять автоочистку, её мощность или частоту, промывку и автосушку салфеток. На B01 доступны отдельные параметры автоочистки. Подтверждайте изменения в режиме ожидания и сверяйте результат в Roborock.
+- **Карта → Точка на карте** на совместимых моделях V1 позволяет наметить зону уборки или выбрать «Поехать сюда» для движения без уборки. Перед подтверждением сверьте этаж и метку. Меню открывается и по правому клику. Точки в избранном хранятся на компьютере. После изменения плана выберите точку заново.
+- В разделе **Обзор → Возможности → Проверить** можно обновить показания. На совместимых V1 в разделе **Расширенное управление → Пылесос** доступны громкость, подсветка, блокировка кнопок или бережный объезд препятствий.
 - **Карта → Комнаты** работает для V1. Нужна актуальная карта с разбивкой по комнатам и совпадающими номерами комнат. Загрузку карты можно выключить в настройках подключения.
 - **Карта → Этажи и зоны** позволяет переключать сохранённые карты V1. Сначала убедитесь, что робот находится на нужном этаже. При подтверждении меняется активная карта робота и сбрасывается выбор комнат.
 - Для запретной зоны или виртуальной стены укажите две точки или протяните мышью по плану. Жёлтым показан черновик, красным отмечены действующие ограничения. Оставьте свободный проход к базе. При выборе **Сохранить на роботе** приложение попросит подтверждение и повторно проверит карту. Команда V1 заменяет список ограничений целиком, поэтому BlankClean передаёт существующие стены и зоны вместе с новой и проверяет результат. Карты с неподдерживаемыми ограничениями, например зонами без влажной уборки, доступны только для просмотра. Если подтверждения нет, сверьтесь с Roborock перед повторной попыткой. Удалить сохранённое ограничение можно в приложении Roborock.

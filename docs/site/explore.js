@@ -501,6 +501,14 @@ renderResults()
 // Dates, links and new releases come from the public GitHub release list.
 // Handwritten notes provide bilingual context for past milestones.
 const milestones = {
+  'v1.6.1': [
+    'hardware',
+    t('Interactive 3D models and map points', 'Интерактивные 3D-модели и точки на карте'),
+    t(
+      'Select a robot part to see its settings, refresh readings or save a favorite spot on the map.',
+      'Выберите деталь робота на 3D-модели, проверьте показания или сохраните точку на карте в избранное.',
+    ),
+  ],
   'v1.6.0': [
     'plan',
     t('Cloud control and smart maps', 'Облако и карты'),
@@ -595,7 +603,7 @@ function showRelease(item) {
   one('#releaseTitle').textContent = title
   one('#releaseSummary').textContent = summary + ' ' + t('Downloads · ', 'Загрузок · ') + format(downloads)
   one('#releaseLink').href = repository + '/releases/tag/' + tag
-  const custom = ['plan', 'x90', 'accounts'].includes(photo)
+  const custom = ['hardware', 'plan', 'x90', 'accounts'].includes(photo)
   const src = root + (custom ? 'guides/' + t('en', 'ru') + '-' + photo : photo + t('', '-ru')) + '.png'
   const img = one('#releaseImage')
   img.alt = t('Feature preview in the current app · ', 'Пример функции в текущей версии · ') + title

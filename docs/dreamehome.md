@@ -2,6 +2,10 @@
 
 [Русский](#русский)
 
+## Mop moisture in 1.6.1
+
+If your robot reports a value from 1 to 32, open **Advanced controls → Robot → Mop moisture** and select **Apply**. The three water levels on the main screen are shortcuts for the same setting. This option is available on compatible Gen 5 profiles in Dreamehome, MOVAhome and TROUVER.
+
 ## Catalog in 1.5.1
 
 There are 560 [Dreamehome](../bridge/dreame_models.json) and 149 [MOVAhome](../bridge/mova_models.json) profiles, including regional IDs. Entries marked `basic` have no maps, room selection, station settings or remote control. Check your robot’s capabilities after connecting. [TROUVER and other accounts](accounts.md) have separate sign-in options.
@@ -52,6 +56,10 @@ Check state in the official app before repeating a command that timed out. Depar
 [Device reference](https://dv.tasshack.com/guide/more/supported-devices) · [Protocol and map formats](https://github.com/Tasshack/dreame-vacuum/tree/fec086caf064f2681e8bcc7be20a0d0ef54f444d) · [MIT notice](../licenses/dreame-vacuum.txt) · [Eclipse Paho notice](../licenses/paho-mqtt.txt)
 
 ## Русский
+
+### Влажность салфеток в 1.6.1
+
+Если робот передаёт значение от 1 до 32, откройте **Расширенное управление → Пылесос → Влажность салфеток**, выберите уровень и нажмите **Применить**. Три уровня подачи воды на главном экране меняют тот же параметр. Точная настройка доступна на совместимых профилях Gen 5 в Dreamehome, MOVAhome и TROUVER.
 
 ### Каталог в версии 1.5.1
 
