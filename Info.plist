@@ -2,13 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-<key>CFBundleName</key><string>BlankClean v1.6.1</string>
-<key>CFBundleDisplayName</key><string>BlankClean v1.6.1</string>
+<key>CFBundleName</key><string>BlankClean v1.6.2</string>
+<key>CFBundleDisplayName</key><string>BlankClean v1.6.2</string>
 <key>CFBundleExecutable</key><string>BlankClean</string>
 <key>CFBundleIdentifier</key><string>world.blank.clean</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>142</string>
-<key>CFBundleShortVersionString</key><string>1.6.1</string>
+<key>CFBundleVersion</key><string>143</string>
+<key>CFBundleShortVersionString</key><string>1.6.2</string>
 <key>CFBundleIconFile</key><string>BlankClean</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

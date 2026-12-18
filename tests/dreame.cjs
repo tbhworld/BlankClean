@@ -106,6 +106,7 @@ const { pathToFileURL } = require('node:url')
                     floor: 12,
                     width: 170,
                     height: 125,
+                    pngPadding: 4,
                     bounds: [0, 0, 8500, 6250],
                     mm: 50,
                     blocks: [
@@ -131,9 +132,10 @@ const { pathToFileURL } = require('node:url')
                     dry: [],
                   }
                   const c = document.createElement('canvas')
-                  c.width = 680
-                  c.height = 500
+                  c.width = (scene.width + 2 * scene.pngPadding) * 4
+                  c.height = (scene.height + 2 * scene.pngPadding) * 4
                   const ctx = c.getContext('2d')
+                  ctx.translate(scene.pngPadding * 4, scene.pngPadding * 4)
                   for (const [x, y, w, h, r] of scene.blocks) {
                     ctx.fillStyle = r === 2 ? '#385d72' : r === 7 ? '#596787' : '#bcc6ce'
                     ctx.fillRect(x * 4, y * 4, w * 4, h * 4)
@@ -166,7 +168,8 @@ const { pathToFileURL } = require('node:url')
                   if (['left', 'right', 'forward'].includes(a.op)) {
                     if (window.stepping) throw Error('concurrent motion')
                     window.stepping = true
-                    await new Promise((resolve) => setTimeout(resolve, 170))
+                    if (window.delayAck) await new Promise((resolve) => { window.completeStep = resolve })
+                    else await new Promise((resolve) => setTimeout(resolve, 170))
                     window.stepping = false
                     if (window.failStep) throw 'lost acknowledgement'
                     return
@@ -319,10 +322,40 @@ const { pathToFileURL } = require('node:url')
       await click('#tilt')
       await click('#rotate')
       assert.match(await p.locator('#plane').getAttribute('style'), /rotate\(30deg\)/)
-      await click('#center')
-      await click('#tilt')
-      await click('[data-scope=some]')
+      const onFloor = (x, y) => p.evaluate(([x, y]) => atlas.projectPoint([x, y]), [x, y])
+      const pickRoom = async (x, y) => {
+        const point = await onFloor(x, y)
+        await p.mouse.click(point.clientX, point.clientY)
+      }
+      await click('[data-zoom=in]')
+      await p.waitForTimeout(350)
+      assert.equal(await p.getAttribute('.roomHits', 'viewBox'), '-4 -4 178 133')
+      await pickRoom(100, 40) // dividing wall
+      assert.deepEqual(await p.evaluate(() => selected), [])
+      const origin = await onFloor(50, 50)
+      await p.mouse.move(origin.clientX, origin.clientY)
+      await p.mouse.down()
+      await p.mouse.move(origin.clientX + 20, origin.clientY + 10, { steps: 4 })
+      await p.mouse.up()
+      assert.deepEqual(await p.evaluate(() => [selected, dx]), [[], 20])
+      await pickRoom(132, 40)
+      assert.deepEqual(await p.evaluate(() => selected), [7])
+      assert(await p.isVisible('#roomlist .selected[data-room="7"]'))
+      assert(await p.isVisible('.roomHits .chosen[data-room="7"]'))
+      await pickRoom(45, 50)
+      assert.deepEqual(await p.evaluate(() => selected), [7, 2])
+      await pickRoom(45, 50)
+      assert.deepEqual(await p.evaluate(() => selected), [7])
       await click('#roomlist [data-room="7"]')
+      assert.equal(await p.locator('.roomHits .chosen').count(), 0)
+      await pickRoom(132, 40)
+      assert.deepEqual(await p.evaluate(() => selected), [7])
+      assert.equal(await p.evaluate(() => activityCalls.includes('start')), false)
+      await click('#center')
+      assert.deepEqual(await p.evaluate(() => [flatAngle, zoom, dx, dy]), [30, 1, 0, 0])
+      await click('#tilt')
+      assert.equal(await p.locator('.roomHits').count(), 0)
+      assert.deepEqual(await p.evaluate(() => selected), [7])
       await p.waitForTimeout(280)
       await shot('rooms')
       await click('#go')
@@ -412,6 +445,23 @@ const { pathToFileURL } = require('node:url')
         const turns = await count('left')
         await p.waitForTimeout(480)
         assert.equal(await count('left'), turns)
+        // A held new direction takes over only after the previous stop.
+        // A tap released during the wait is never replayed.
+        await p.evaluate(() => { window.delayAck = true })
+        await p.keyboard.down('KeyW')
+        await p.waitForFunction(() => !!window.completeStep)
+        await p.keyboard.up('KeyW')
+        await p.keyboard.press('KeyD')
+        await p.keyboard.down('KeyA')
+        assert.equal(await count('left'), turns)
+        await p.evaluate(() => {
+          window.delayAck = false
+          window.completeStep()
+        })
+        await p.waitForFunction((n) => activityCalls.filter((op) => op === 'left').length > n, turns)
+        await p.keyboard.up('KeyA')
+        await p.waitForFunction(() => !busy && !pilot.holding)
+        assert.equal(await count('right'), 0)
         await p.keyboard.down('ArrowRight')
         await p.waitForFunction(() => window.stepping)
         await click('[data-dir=stop]')

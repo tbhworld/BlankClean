@@ -39,6 +39,48 @@ const { chromium } = require('playwright')
           )
         }),
       )
+      await click('#myBots')
+      await click('#catalogTab')
+      await p.fill('#modelSearch', 'r2253b')
+      await click('#tryModel')
+      assert.match(await p.innerText('#robotName'), /Dreame L20 Ultra/)
+      await click('#advanced')
+      assert(await p.isVisible('#set-volume'))
+      assert(await p.isVisible('#set-childLock'))
+      assert.equal(await p.locator('#set-wetness').count(), 0)
+      await click('#set-childLock')
+      await click('#applySettings')
+      assert.equal(await p.evaluate(() => data.childLock), 1)
+      await p.keyboard.press('Escape')
+      await click('#quickMap')
+      assert.match(await p.innerText('#subtitle'), /Только просмотр|View only/)
+      assert(await p.isHidden('#scope'))
+      assert(await p.isHidden('#zone'))
+      assert(await p.isHidden('#station'))
+      assert.deepEqual(
+        await p.evaluate(async () => {
+          const unit = 'dh0123456789abcdef'
+          const requests = []
+          window.__TAURI__ = { core: { invoke: async (method, args) => requests.push([method, args.enabled]) } }
+          const saved = { unit, model: data.model, provider: 'dreamehome', hasCloud: true }
+          for (const pref of [null, 'off', 'on']) {
+            if (pref) localStorage.setItem('bc6.map.' + unit, pref)
+            await lanUI.restoreMap({ ...saved }, 'saved')
+          }
+          localStorage.removeItem('bc6.map.' + unit)
+          delete window.__TAURI__
+          return requests
+        }),
+        [['map_access', true]],
+      )
+      await p.evaluate(() => {
+        demo = false
+        data.reported = ['battery', 'status']
+        update()
+      })
+      assert(await p.isHidden('#fan'))
+      await click('#advanced')
+      assert.equal(await p.locator('#set-volume, #set-childLock').count(), 0)
       await p.reload()
       await click('#showroom canvas')
       await p.waitForSelector('#partsDialog[open]')
@@ -48,11 +90,13 @@ const { chromium } = require('playwright')
       await shot('detail')
       await click('#partActions button')
       assert(await p.isVisible('#set-brushSwing'))
+      for (const id of ['detect', 'showCarpet', 'lock']) await click('#set-' + id)
       await click('.tuneProfiles button:last-child')
       assert.equal(await p.inputValue('#set-carpet'), '1')
       assert.equal(await p.evaluate(() => data.carpet), 0)
       await click('#applySettings')
       assert.equal(await p.evaluate(() => data.carpet), 1)
+      assert.deepEqual(await p.evaluate(() => [data.detect, data.showCarpet, data.lock]), [false, false, true])
       await p.keyboard.press('Escape')
       await click('#featuresBtn')
       assert((await p.locator('.capTags').count()) >= 2)

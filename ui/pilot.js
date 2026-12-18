@@ -66,6 +66,7 @@
 // behind cloud I/O or replay a pulse after the user releases the control.
 window.pilot = (() => {
   let hold = null,
+    stepping = false,
     timer,
     lastPosition
   const repeats = () => demo || (isHomeCloud(data.provider) && supports('drive'))
@@ -114,20 +115,30 @@ window.pilot = (() => {
       timer = setTimeout(() => pulse(press), 65)
       return
     }
-    const ok = await run(press.dir)
-    if (!active(press)) return
+    // The bridge returns only after neutral is acknowledged. During that
+    // round trip track a new physical hold, never a queue of taps.
+    stepping = !demo && repeats()
+    let ok
+    try {
+      ok = await run(press.dir)
+    } finally {
+      stepping = false
+    }
+    const next = hold
+    if (!next || !active(next)) return
     if (!ok || !repeats()) return release()
     if (!demo) await refreshPose()
-    if (active(press)) timer = setTimeout(() => pulse(press), demo ? 225 : 110)
+    // Yield to release/blur events without adding a fixed pause to every cloud step.
+    if (active(next)) timer = setTimeout(() => pulse(next), demo ? 225 : 0)
   }
   function down(dir, id) {
     if (dir === 'stop') return stop()
-    if (!ready() || hold || busy) return
+    if (!ready() || hold || (busy && !stepping)) return
     const button = buttons.find((b) => b.dataset.dir === dir)
     if (!button || button.disabled) return
     button.classList.add('held')
     hold = { id, dir, button, session: version, unit: data.unit, until: performance.now() + 15000 }
-    pulse(hold)
+    if (!stepping) pulse(hold)
   }
   function stop() {
     release()
@@ -189,6 +200,9 @@ window.pilot = (() => {
     release,
     get holding() {
       return !!hold
+    },
+    get stepping() {
+      return stepping
     },
     received() {
       lastPosition = performance.now()

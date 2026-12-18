@@ -556,6 +556,12 @@ impl Robot {
             {
                 let v = &row["value"];
                 let name = name.as_str();
+                if matches!(name, "lock" | "detect" | "showCarpet")
+                    && profile.bools.iter().any(|key| key == name)
+                    && !v.is_boolean()
+                {
+                    continue;
+                }
                 if name == "checkStep" {
                     out["waterReport"] = deerma::water_report(v);
                     if let Some(step) = deerma::water_step(v) {
@@ -902,6 +908,26 @@ mod tests {
         );
     }
     #[test]
+    fn optional_switches_require_boolean_readings() {
+        let p = profiles::find(MODEL).unwrap();
+        let mut out = json!({});
+        Robot::add_readings(
+            p,
+            &mut out,
+            &[
+                json!({"siid":5,"piid":1,"code":0,"value":7}),
+                json!({"siid":2,"piid":22,"code":1,"value":true}),
+                json!({"siid":2,"piid":77,"code":0,"value":false}),
+            ],
+        );
+        assert_eq!(out, json!({"detect": false}));
+        for key in ["lock", "showCarpet", "detect"] {
+            assert_eq!(p.encode(key, 1).unwrap(), json!(true));
+            assert!(p.encode(key, 2).is_err());
+        }
+    }
+
+    #[test]
     fn simulator() {
         use std::{
             io::{BufRead, BufReader},
@@ -975,6 +1001,10 @@ mod tests {
         assert!(r.command("start", 0, &[99]).is_err());
         assert!(r.command("volume", 101, &[]).is_err());
         assert!(r.command("skip", 0, &[10]).is_err());
+        for (key, value) in [("lock", 1), ("showCarpet", 0), ("detect", 0)] {
+            assert!(fields.contains(&json!(key)));
+            r.command(key, value, &[]).unwrap();
+        }
         r.command("brushSwing", 1, &[]).unwrap();
         r.zone([-100, 200, 600, 900]).unwrap();
         r.command("spot", 0, &[]).unwrap();

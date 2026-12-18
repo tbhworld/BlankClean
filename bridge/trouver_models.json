@@ -22,8 +22,8 @@
   "trouver.vacuum.r9504r": {"name": "TROUVER E40 Ultra", "layout": "gen5"},
   "trouver.vacuum.r9540v": {"name": "TROUVER Z60 Ultra Roller Complete", "layout": "gen5"},
   "trouver.vacuum.r9543r": {"name": "TROUVER S70 Pro Roller", "layout": "gen5"},
-  "trouver.vacuum.r2461r": {"name": "TROUVER E30 Aqua", "layout": "basic"},
-  "dreame.vacuum.r2427c": {"name": "TROUVER E30 Ultra", "layout": "basic"},
-  "dreame.vacuum.r2427r": {"name": "TROUVER E30 Ultra", "layout": "basic"},
-  "dreame.vacuum.r2382r": {"name": "TROUVER S10", "layout": "basic"}
+  "trouver.vacuum.r2461r": {"name": "TROUVER E30 Aqua", "layout": "basic", "mapFormat": "v5"},
+  "dreame.vacuum.r2427c": {"name": "TROUVER E30 Ultra", "layout": "basic", "mapFormat": "v5"},
+  "dreame.vacuum.r2427r": {"name": "TROUVER E30 Ultra", "layout": "basic", "mapFormat": "v5"},
+  "dreame.vacuum.r2382r": {"name": "TROUVER S10", "layout": "basic", "mapFormat": "v4"}
 }

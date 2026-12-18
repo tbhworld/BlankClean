@@ -78,12 +78,18 @@ class Trouver(unittest.TestCase):
         robot = dreame.Robot(self.api)
         robot.unit = self.unit
         data = robot.poll()
-        self.assertFalse(data['hasCloud'])
+        self.assertTrue(data['hasCloud'])
+        self.assertFalse(data['cloud'])
+        self.assertNotIn('fan', data)
         self.assertNotIn('mode',data)
-        for op in ('map','pose','zone','wash','dust','water','mode','enter','fan','start'):
+        for op in ('pose','zone','wash','dust','water','mode','enter','fan','start'):
             with self.assertRaises(Failure):
-                robot.request({'unit': self.unit,'op': op,'rooms':[1] if op=='start' else []})
-        self.assertEqual(self.api.send.call_count,1)
+                robot.request({'unit': self.unit,'op': op,'value':1,'rooms':[1] if op=='start' else []})
+        self.assertEqual([c.args[0] for c in self.api.send.call_args_list], ['get_properties'] * 2)
+        self.api.send.return_value = current(frame(bytes([7] * 360), key="test"))
+        preview = robot.request({'unit': self.unit, 'op': 'map'})
+        self.assertTrue(preview['png'])
+        self.assertEqual(preview['rooms'], [])
 
     def test_map_and_room_guard(self):
         self.api.model, self.api.did = MODEL, DID

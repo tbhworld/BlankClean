@@ -180,25 +180,30 @@ const lanUI = (() => {
               'Для управления нужен интернет. Карты пока недоступны.',
               'Controls require an internet connection. Maps are not available yet.',
             )
-          : data.cloud
+          : profile().mapViewOnly
             ? phrase(
-                'Выбирайте комнаты на карте. Для управления нужен интернет.',
-                'Choose rooms on the map. Controls require an internet connection.',
+                'Карта доступна для просмотра. Уборка запускается для всей квартиры.',
+                'View-only map. Cleaning covers the whole home.',
               )
-            : data.protocol === 'B01'
+            : data.cloud
               ? phrase(
-                  'Подключение B01. Карты для этой модели пока недоступны.',
-                  'B01 connection. Maps are not available for this model yet.',
+                  'Выбирайте комнаты на карте. Для управления нужен интернет.',
+                  'Choose rooms on the map. Controls require an internet connection.',
                 )
-              : data.provider === 'roborock'
+              : data.protocol === 'B01'
                 ? phrase(
-                    'Карты отключены. Сеанс Roborock активен.',
-                    'Maps are off. Roborock is still connected.',
+                    'Подключение B01. Карты для этой модели пока недоступны.',
+                    'B01 connection. Maps are not available for this model yet.',
                   )
-                : phrase(
-                    'Карты отключены. Команды идут через Dreamehome.',
-                    'Maps are off. Commands use Dreamehome.',
-                  ).replace('Dreamehome', vendor)
+                : data.provider === 'roborock'
+                  ? phrase(
+                      'Карты отключены. Сеанс Roborock активен.',
+                      'Maps are off. Roborock is still connected.',
+                    )
+                  : phrase(
+                      'Карты отключены. Команды идут через Dreamehome.',
+                      'Maps are off. Commands use Dreamehome.',
+                    ).replace('Dreamehome', vendor)
       return
     }
     $('#connectionState').textContent = online
@@ -238,7 +243,7 @@ const lanUI = (() => {
     let enabled = false
     try {
       const saved = localStorage.getItem(pref(d.unit))
-      enabled = saved === 'on' || (isAccount(d.provider) && saved === null)
+      enabled = saved === 'on' || (isAccount(d.provider) && !models[d.model].mapViewOnly && saved === null)
     } catch {}
     if (!enabled || d.cloud) return
     try {
@@ -254,10 +259,15 @@ const lanUI = (() => {
     $('#loadMap').hidden = !!window.privacyUI?.blocked
     if (isAccount(data.provider)) {
       mapMessage(
-        phrase(
-          'Включите карту Dreamehome в настройках подключения, чтобы выбирать комнаты.',
-          'Enable the Dreamehome map in connection settings to select rooms.',
-        ).replace('Dreamehome', vendorName(data.provider)),
+        profile().mapViewOnly
+          ? phrase(
+              'Включите просмотр карты в настройках подключения.',
+              'Enable map viewing in connection settings.',
+            )
+          : phrase(
+              'Включите карту Dreamehome в настройках подключения, чтобы выбирать комнаты.',
+              'Enable the Dreamehome map in connection settings to select rooms.',
+            ).replace('Dreamehome', vendorName(data.provider)),
       )
       $('#loadMap').textContent = phrase('Настроить Dreamehome', 'Configure Dreamehome').replace(
         'Dreamehome',

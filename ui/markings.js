@@ -33,6 +33,7 @@ const markings = (() => {
   const isLine = (pts) => pts.length === 2 || (same(pts[0], pts[3]) && same(pts[1], pts[2]))
   const max = () => key === 'carpets' ? 20 : 10
   const flat = svg('svg', { class: 'floorMarkings', 'aria-hidden': true })
+  const roomHits = svg('svg', { class: 'roomHits', 'aria-hidden': true })
   let source, unit, epoch, floor, key, items, selectedIndex, adding, drag, saving = false
   let rooms, geometry, chosen, pan
   let pending = false, retriesLeft = 0, quickPending = null
@@ -84,7 +85,32 @@ const markings = (() => {
     const pad = scene.pngPadding || 0
     return [-pad, -pad, scene.width + pad * 2, scene.height + pad * 2].join(' ')
   }
+  // Match the PNG's contain fit. The common plane handles zoom, rotation and pan.
+  function syncRoomHits(scene, visible) {
+    if (!visible || !isHomeCloud(data.provider) || !supports('rooms') || !data.rooms?.length ||
+        !scene?.blocks?.length || scene.offline || !Number.isInteger(scene.floor) ||
+        scene.floor !== data.floor || !data.cloud || !mapSrc) {
+      roomHits.remove()
+      return
+    }
+    // mapView replaces the image and its overlays on a new frame or room selection.
+    if (roomHits.isConnected) return
+    const paths = new Map(data.rooms.map(room => [room.id, []]))
+    for (const [x, y, w, h, id] of scene.blocks) {
+      if (id > 0) paths.get(id)?.push(`M${x} ${y}h${w}v${h}h-${w}Z`)
+    }
+    roomHits.setAttribute('viewBox', viewBox(scene))
+    roomHits.replaceChildren()
+    for (const [id, blocks] of paths) {
+      if (!blocks.length) continue
+      const path = svg('path', { d: blocks.join(''), 'data-room': id })
+      path.classList.toggle('chosen', some && selected.includes(id))
+      roomHits.append(path)
+    }
+    el('plane').append(roomHits)
+  }
   function sync(scene, tilted, live, ground = true) {
+    syncRoomHits(scene, live && !tilted && !active())
     if (active()) {
       if (live === false || data.unit !== unit || version !== epoch || offline.active || demo) reset()
       else {
@@ -592,6 +618,8 @@ const markings = (() => {
     fields.replaceChildren()
     roomList.replaceChildren()
     history.length = 0
+    roomHits.replaceChildren()
+    roomHits.remove()
     flat.replaceChildren()
     flat.remove()
   }

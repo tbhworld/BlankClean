@@ -105,11 +105,18 @@ def profile(model, spec):
     if model!='xiaomi.vacuum.ov71gl':
         field('charging','battery.charging-state')
         field('voltage','battery.voltage')
-        field('lock','physical-controls-locked.physical-controls-locked')
         field('locked','physical-controls-locked.current-physical-control-lock')
         field('pads','vacuum.mop-status')
         field('sleep','vacuum.sleep-status')
         field('positioning','vacuum.location-status')
+    if not deerma:
+        # Only direct boolean setters. The X90 has a dedicated lock action.
+        for key,path in [('lock','physical-controls-locked.physical-controls-locked'),
+                         ('detect','vacuum.carpet-discriminate'),('showCarpet','vacuum.carpet-display')]:
+            if path in props and props[path][1]['format']=='bool':
+                field(key,path,True)
+            elif key=='lock':
+                field(key,path)
     for key in ['time','area']:field(key,'vacuum.cleaning-'+key+' vacuum-extend.cleaning-'+key)
     field('mode','vacuum.sweep-mop-type vacuum.mode',True)
     field('fan','vacuum.suction-level vacuum.mode',True)

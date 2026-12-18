@@ -24,6 +24,17 @@ HEADER = struct.Struct("<hhBhhhhhhhhhhh")
 # DEVICE_INFO entries 0, 4 and 5. Original D9 Max and L10s Ultra frames use plain zlib.
 IV = b"NRwnBj5FsNPgBNbT"
 MAP_IV = {"d9": b'3F0ji4ufBMaH1ThM', "d9plain": None, "gen5": IV, "l10": b"FmnfaI2pbem0k75t", "l10s": None}
+# Map frame formats from the same DEVICE_INFO table. A matching decoder
+# alone does not establish support for room cleaning or station commands.
+MAP_IV.update({
+    "plain": None,
+    "v4": MAP_IV["l10"],
+    "v5": IV,
+    "v1": b'4sCv3Q2BtbWVBIB2',
+    "v9": b'nf3Zi2Mq8jD5AAOm',
+    "v10": b'ojxGnogHfVuefVfx',
+})
+
 
 
 def fetch_object(api, name):
@@ -229,4 +240,7 @@ def render(data, rooms):
     from cloud import geometry, image, render_data
 
     result = render_data(data)
-    return {"png": image(result.png), "scene": geometry(result, "xiaomi.vacuum.c102gl"), "rooms": rooms}
+    scene = geometry(result, "xiaomi.vacuum.c102gl")
+    # The PNG has a border on all sides. Geometry stays in unpadded map cells.
+    scene["pngPadding"] = result.coordinates.offset / result.coordinates.scale
+    return {"png": image(result.png), "scene": scene, "rooms": rooms}

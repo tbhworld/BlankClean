@@ -371,7 +371,9 @@ const atlas = (() => {
         scene.add(dock)
         dock.scale.setScalar(1 / frame.mm)
         dock.position.set(x, 0, z)
-        dock.rotation.y = -((angle || 0) * Math.PI) / 180
+        // L50s Pro Ultra display correction: align the model's +Z front with +X at 0°.
+        // Adjust only the rendered dock, never the map or command coordinates.
+        dock.rotation.y = ((l50 ? 90 : 0) - (angle || 0)) * Math.PI / 180
         const trim = l50 ? '#beab8c' : '#9dabb3'
         cub(0, 0, 457, 340, 14, '#d3d9dd', 0, 6, dock)
         cub(0, 0, 398, 335, 3, '#666e77', 14, 1, dock)
@@ -1410,6 +1412,9 @@ const atlas = (() => {
       followReset()
       window.worldUI?.close()
       if (mode !== 'live' || archive) setMode('live')
+    },
+    resetPan() {
+      pan = [0, 0]
     },
     center() {
       followReset()

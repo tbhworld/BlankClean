@@ -242,11 +242,19 @@ window.serviceUI = (() => {
       }
     }
     if (p.map || supports('rooms')) {
-      const map = section(root, t('Карта и комнаты', 'Map and rooms'), 'maps', 'map')
+      const map = section(
+        root,
+        p.mapViewOnly ? tr('Карта') : t('Карта и комнаты', 'Map and rooms'),
+        'maps',
+        'map',
+      )
       facts(map, [
         [
-          t('Комнаты', 'Rooms'),
-          () => data.rooms?.map((r) => r.name).join(' · ') || t('Нет данных', 'No data'),
+          p.mapViewOnly ? t('Доступ', 'Access') : t('Комнаты', 'Rooms'),
+          () =>
+            p.mapViewOnly
+              ? t('Только просмотр', 'View only')
+              : data.rooms?.map((r) => r.name).join(' · ') || t('Нет данных', 'No data'),
         ],
         [t('Этаж', 'Floor'), () => data.floor],
       ])

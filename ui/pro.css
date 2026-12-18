@@ -784,9 +784,22 @@ dialog label.inline {
   }
 }
 
+#plane > .roomHits,
 #plane > .floorMarkings {
   pointer-events: none;
   filter: none;
+}
+#plane .roomHits path {
+  pointer-events: fill;
+  cursor: pointer;
+  fill: var(--blue);
+  fill-opacity: 0;
+}
+#plane .roomHits path:hover {
+  fill-opacity: 0.16;
+}
+#plane .roomHits path.chosen {
+  fill-opacity: 0.42;
 }
 main:has(#map.marking) > aside,
 #map.marking :is(#scope, #atlasTools, #roomlist, #labButton, #planTools, #mapHint, .mapFloat, #flatRooms, #obstaclePins) {

@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import ssl
+import struct
 import unittest
 import zlib
 from types import SimpleNamespace
@@ -251,6 +252,125 @@ def current(text, piid=1):
     return {"code": 0, "out": [{"piid": piid, "value": text}]}
 
 
+class ExtendedControls(unittest.TestCase):
+    def setUp(self):
+        self.api = Mock(did=DID, model="dreame.vacuum.r2253b", region="eu", subscribed=True)
+        self.robot = dreame.Robot(self.api)
+        self.robot.unit = "selected"
+
+    def request(self, op, **extra):
+        return self.robot.request({"unit": "selected", "op": op, **extra})
+
+    @staticmethod
+    def row(key, value):
+        return dict(siid=key[0], piid=key[1], value=value, code=0)
+
+    def test_existing_catalog_and_view_only_map_formats(self):
+        formats = {}
+        for catalog, provider, count in (
+            (dreame.MODELS, "dreamehome", 181),
+            (dreame.MOVA_MODELS, "movahome", 17),
+            (dreame.TROUVER_MODELS, "trouver", 4),
+        ):
+            basic = {k: v for k, v in catalog.items() if v["layout"] == "basic"}
+            self.assertEqual(len(basic), count)
+            for model, info in basic.items():
+                api = Mock(did=DID, model=model, mova=provider == "movahome", trouver=provider == "trouver")
+                robot = dreame.Robot(api)
+                robot.unit = "selected"
+                api.send.side_effect = [ROWS, [self.row((4, 4), 0), self.row((11, 1), 81)]]
+                result = robot.poll()
+                self.assertEqual((result["provider"], result["fan"], result["filter"]), (provider, 1, 81))
+                self.assertTrue(result["hasCloud"])
+                self.assertFalse(result["cloud"])
+                for call in api.send.call_args_list:
+                    self.assertEqual(call.args[0], "get_properties")
+                    self.assertLessEqual(len(call.args[1]), 15)
+                self.assertIn(robot.map_format, dreame_map.MAP_IV)
+                formats[robot.map_format] = model, api, robot
+        self.assertEqual(set(formats), {"plain", "v1", "v4", "v5", "v9", "v10"})
+        for fmt, (model, api, robot) in formats.items():
+            with self.subTest(model=model):
+                iv = dreame_map.MAP_IV[fmt]
+                live = current(frame(bytes([7] * 360), key="test" if iv else "", iv=iv))
+                api.send.side_effect = [live, live]
+                preview = robot.request({"unit": robot.unit, "op": "map"})
+                self.assertTrue(preview["png"])
+                self.assertEqual(preview["rooms"], [])
+                pose = robot.request({"unit": robot.unit, "op": "pose"})
+                self.assertEqual(preview["scene"]["stamp"], pose["stamp"])
+                for op in ("start", "zone", "wash", "dust", "enter", "forward", "mode"):
+                    with self.assertRaises(Failure):
+                        robot.request({"op": op, "unit": robot.unit, "rooms": [7] if op == "start" else []})
+                self.assertEqual(api.send.call_count, 4)
+
+    def test_missing_optional_data_does_not_break_status_or_leave_stale_controls(self):
+        readings = [self.row((4, 4), 1), self.row((9, 2), 87), self.row((9, 1), 215),
+                    self.row((10, 2), 65), self.row((11, 1), 101), self.row((4, 27), 2),
+                    self.row((7, 1), True), self.row((28, 1), 16)]
+        self.api.send.side_effect = [ROWS, readings, ROWS, Failure(OFFLINE)]
+        data = self.robot.poll()
+        self.assertEqual((data["fan"], data["brush"], data["brushHours"], data["side"]), (2, 87, 215, 65))
+        for name in ("filter", "childLock", "volume", "water", "wetness"):
+            self.assertNotIn(name, data)
+        self.robot.changed([self.row((4, 4), 3)])
+        self.assertEqual(self.robot.poll()["fan"], 4)
+        self.assertEqual(self.api.send.call_count, 2)
+        data = self.request("refresh")
+        self.assertEqual(data["battery"], 62)
+        self.assertNotIn("fan", data)
+        with self.assertRaises(Failure):
+            self.request("fan", value=2)
+        self.assertEqual(self.api.send.call_count, 4)
+
+    def test_settings_require_confirmed_property_and_use_native_range(self):
+        for key, op, old, target, raw in [
+            ((4, 4), "fan", 1, 4, 3), ((7, 1), "volume", 80, 0, 0),
+            ((4, 27), "childLock", 0, 1, 1),
+        ]:
+            row = self.row(key, old)
+            self.api.send.side_effect = [ROWS, [row], [dict(row, code=-1)], [row], [{"code": 0}]]
+            self.request("refresh")
+            for value in (True, -1, 101, target):
+                with self.assertRaises(Failure):
+                    self.request(op, value=value)
+            self.request(op, value=target)
+            self.assertEqual(self.api.send.call_args.args,
+                             ("set_properties", [dict(siid=key[0], piid=key[1], did=DID, value=raw)]))
+
+    def test_precise_moisture_matches_model_and_property(self):
+        for kind, key in dreame.MOISTURE.items():
+            self.api.model = next(k for k, p in dreame.MODELS.items() if p.get("moisture") == kind)
+            row = self.row(key, 17)
+            other = self.row((4, 105) if kind == "pad" else (28, 1), 9)
+            self.api.send.side_effect = [ROWS, [row, other], [other], [row], [{"code": 0}]]
+            data = self.request("refresh")
+            self.assertEqual((data["wetness"], data["water"]), (17, 2))
+            for value in (0, 33, 23):
+                with self.assertRaises(Failure):
+                    self.request("wetness", value=value)
+            self.request("wetness", value=23)
+            self.assertEqual(self.api.send.call_args.args[1][0], dict(siid=key[0], piid=key[1], did=DID, value=23))
+
+    def test_existing_layouts_allow_only_reported_settings_and_preserve_switch_type(self):
+        switch = self.row((4, 27), False)
+        for model in (MODEL, "dreame.vacuum.r2257o", "dreame.vacuum.p2259"):
+            self.api.model = model
+            self.api.send.side_effect = [ROWS, [switch], [switch], [{"code": 0}]]
+            data = self.request("refresh")
+            self.assertEqual(data["childLock"], 0)
+            with self.assertRaises(Failure):
+                self.request("volume", value=40)
+            self.request("childLock", value=1)
+            self.assertIs(self.api.send.call_args.args[1][0]["value"], True)
+
+    def test_expired_optional_read_requires_login(self):
+        self.api.send.side_effect = [ROWS, Failure(EXPIRED)]
+        with self.assertRaises(Failure) as err:
+            self.robot.poll()
+        self.assertEqual(str(err.exception), EXPIRED)
+
+
 class UltraProfiles(unittest.TestCase):
     def setUp(self):
         self.api = Mock(did=DID, model=MODEL, region="eu", subscribed=True)
@@ -337,6 +457,10 @@ class UltraProfiles(unittest.TestCase):
         with patch("dreame.sleep"):
             self.request("forward")
         self.request("exit")
+        for call in self.api.send.call_args_list:
+            if call.args[0] == "get_properties":
+                self.assertEqual([(p["siid"], p["piid"]) for p in call.args[1]],
+                                 [(2, 1), (2, 2), (4, 25), (4, 1), (4, 7)])
         values = [json.loads(c.args[1][0]["value"]) for c in self.api.send.call_args_list
                   if c.args[0] == "set_properties"]
         self.assertEqual([(v["spdv"],v["spdw"]) for v in values], [(100,0),(0,0)])
@@ -376,11 +500,32 @@ class UltraProfiles(unittest.TestCase):
         self.assertFalse(self.robot.neutral_pending)
 
     def test_remote_incomplete_or_busy_never_writes(self):
-        for rows in [READY[:1], READY[:-1], [*READY[:-1], dict(READY[-1], value=1)]]:
+        idle = {"siid": 4, "piid": 7, "value": 0}
+        for rows in [READY[:1], READY[:-1], [*READY[:-1], dict(READY[-1], value=1)],
+                     [*READY[1:], idle], [dict(ROWS[0], value=1), *READY[1:], idle],
+                     [*READY, dict(idle, value=6)], [*READY, READY[0]]]:
             self.api.send.return_value = rows
             with self.assertRaises(Failure):
                 self.request("enter")
         self.assertTrue(all(c.args[0] == "get_properties" for c in self.api.send.call_args_list))
+
+    def test_drive_never_reuses_previous_preflight(self):
+        reply = [{"siid": 4, "piid": 15, "code": 0}]
+        remote = [dict(READY[0], value=23), *READY[1:]]
+        self.api.send.side_effect = [READY, remote, reply, reply, remote, reply, reply, Failure(OFFLINE)]
+        self.request("enter")
+        with patch("dreame.sleep") as delay:
+            self.request("forward")
+            self.request("left")
+            with self.assertRaises(Failure):
+                self.request("right")
+            self.assertEqual([call.args for call in delay.call_args_list], [(0.25,), (0.25,)])
+        self.assertFalse(self.robot.armed_until)
+        with self.assertRaises(Failure):
+            self.request("right")
+        values = [json.loads(c.args[1][0]["value"]) for c in self.api.send.call_args_list
+                  if c.args[0] == "set_properties"]
+        self.assertEqual([(v["spdv"], v["spdw"]) for v in values], [(100, 0), (0, 0), (0, 30), (0, 0)])
 
     def test_live_position_while_driving_does_not_send_motion(self):
         self.api.send.side_effect = [current(self.live), READY, current(self.live)]
@@ -416,13 +561,15 @@ class UltraProfiles(unittest.TestCase):
             self.api.model = "dreame.vacuum." + k
             self.api.send.side_effect = [
                 [*ROWS, {"siid": 4, "piid": 5, "value": 2}, {"siid": 4, "piid": 23, "value": 0}],
+                [],
                 [{"code": 0}], current(frame(bytes([7]*360), key="test" if k != "p2259" else "",
                                               iv=dreame_map.MAP_IV[self.robot.layout])),
             ]
             state = self.request("refresh")
-            params = self.api.send.call_args.args[1]
-            self.assertLessEqual(len(params), 15)
-            self.assertFalse({15, 18, 20, 28} & {p["siid"] for p in params})
+            for call in self.api.send.call_args_list[-2:]:
+                params = call.args[1]
+                self.assertLessEqual(len(params), 15)
+                self.assertFalse({15, 18, 20, 28} & {p["siid"] for p in params})
             self.assertNotIn("mode", state)
             self.assertEqual(state["water"], 2)
             for op in ("dry", "wash", "dust", "mode", "enter"):
@@ -441,6 +588,11 @@ class UltraProfiles(unittest.TestCase):
         self.assertEqual(result["floor"], 34)
         self.assertEqual(len(result["scene"]["path"]), 2)
         self.assertEqual({b[4] for b in result["scene"]["blocks"]}, {2, 7})
+        width, height = struct.unpack(">II", base64.b64decode(result["png"])[16:24])
+        scene = result["scene"]
+        margin = 2 * scene["pngPadding"]
+        self.assertGreater(margin, 0)
+        self.assertAlmostEqual(width / (scene["width"] + margin), height / (scene["height"] + margin))
         self.assertTrue(result["png"].startswith("iVBOR"))
         self.assertNotIn("map-key", json.dumps(result))
         for ids in ([0], [1], [True], [7, 7], ["2"], [2, 17]):

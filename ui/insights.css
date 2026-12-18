@@ -665,3 +665,17 @@
 .tuneProfiles button { flex:1; padding:7px 5px; background:var(--select); color:var(--accent); font-weight:550; border-radius:11px; font-size:12px }
 #settingsList:has(.tuneProfiles) { max-height: min(52vh, calc(100vh - 322px)); overflow:auto; row-gap:7px }
 #settingsList:has(.tuneProfiles) label { margin:3px 0 }
+#advancedPanel #settingsList:has(#set-detect, #set-showCarpet) {
+  max-height: calc(100vh - 322px);
+  overflow: auto;
+  row-gap: 6px;
+  scrollbar-gutter: stable;
+}
+#advancedPanel #settingsList:has(#set-detect, #set-showCarpet) :is(label, .tuneProfiles button) {
+  margin: 0;
+  min-height: 28px;
+}
+#advancedPanel #settingsList:has(#set-detect, #set-showCarpet) :is(select, input[type="range"]) {
+  height: 34px;
+  margin-top: 4px;
+}

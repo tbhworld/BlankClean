@@ -27,9 +27,12 @@ window.confirmAction = (title, text) =>
     ['volume', tr('Громкость')],
     ['wetness', bcLanguage === 'ru' ? 'Влажность салфеток' : 'Mop moisture'],
     ['childLock', bcLanguage === 'ru' ? 'Блокировка кнопок' : 'Child lock'],
+    ['lock', tr('Блокировка кнопок')],
     ['gentle', bcLanguage === 'ru' ? 'Бережный объезд препятствий' : 'Collision avoidance'],
     ['led', bcLanguage === 'ru' ? 'Подсветка кнопок' : 'Button lights'],
     ['boost', tr('Усиление на коврах')],
+    ['detect', tr('Распознавание ковров')],
+    ['showCarpet', tr('Ковры на карте')],
     ['first', tr('Сначала ковры')],
     ['deep', tr('Глубокая чистка ковров')],
     ['padSwing', tr('Выдвигать салфетку')],
@@ -73,10 +76,15 @@ window.confirmAction = (title, text) =>
               ['route', 'avoid', 'gentle', 'wetness', 'padSwing', 'brushSwing'].includes(key),
             ),
           ],
-          [tr('Ковры'), specs.filter(([key]) => ['carpet', 'boost', 'first', 'deep'].includes(key))],
+          [
+            tr('Ковры'),
+            specs.filter(([key]) =>
+              ['carpet', 'boost', 'detect', 'showCarpet', 'first', 'deep'].includes(key),
+            ),
+          ],
           [
             bcLanguage === 'ru' ? 'Звук и управление' : 'Sound and controls',
-            specs.filter(([key]) => ['volume', 'led', 'childLock'].includes(key)),
+            specs.filter(([key]) => ['volume', 'led', 'childLock', 'lock'].includes(key)),
           ],
         ]
           .filter(([, rows]) => rows.some(([key]) => writable(key)))

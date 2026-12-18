@@ -14,7 +14,8 @@ sock.settimeout(10)
 sock.bind(("127.0.0.1",54321))
 print("ready",flush=True)
 props={(2,2):1,(3,1):87,(2,6):1047,(2,7):300,(2,4):1,(2,9):3,(2,8):1,(2,10):0,(2,66):'{"fault":[100027,210020]}',
-       (2,16):'{"room_attrs":[["id","room_name"],[10,"Кухня"],[11,"Зал"]]}',(10,1):'{"obj_name":"demo.map"}'}
+       (2,16):'{"room_attrs":[["id","room_name"],[10,"Кухня"],[11,"Зал"]]}',(10,1):'{"obj_name":"demo.map"}',
+       (5,1):False,(2,22):True,(2,77):True}
 expected=[(2,37),(2,59),(2,52),(2,16),(2,7),(2,8),(2,2),(2,3),(6,1),(2,28),(2,26),(2,26),(2,26),(2,26),(2,29)]
 keys=[3,4,1,2]
 if model=="xiaomi.vacuum.c102gl":
@@ -70,6 +71,8 @@ while expected:
                 if (row["siid"],row["piid"])==(3,3): row["code"]=-704042011
     elif m["method"]=="set_properties":
         if model=="xiaomi.vacuum.c102gl":assert p[0]["piid"]==3 and p[0]["value"]==3
+        elif (p[0]["siid"],p[0]["piid"]) in ((5,1),(2,22),(2,77)):
+            assert p[0]["value"] is (p[0]["siid"]==5)
         elif p[0]["piid"]==91:assert p[0]["value"] is True
         else: assert p[0]["piid"]==9 and p[0]["value"]==4
         res=[{"code":0}]

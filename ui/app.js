@@ -26,6 +26,9 @@ const initial = () => ({
   brushSwing: true,
   padSwing: true,
   volume: 55,
+  lock: false,
+  detect: true,
+  showCarpet: true,
   brushHours: 264,
   sideHours: 148,
   filterHours: 93,
@@ -139,6 +142,7 @@ function mapView() {
     paintRobot()
   } else if (mapSrc) {
     const img = new Image()
+    img.draggable = false
     img.src = mapSrc
     img.alt = offline.active ? tr('План с Mac') : mapLabel('Карта из Xiaomi Home')
     if (markings.active) plane.querySelector('img').replaceWith(img)
@@ -147,15 +151,18 @@ function mapView() {
   $('#empty').hidden = !!(demo || mapSrc)
   $('.mapbar').hidden = !$('#empty').hidden
   $('#title').textContent = demo ? tr('Моя квартира') : tr('Карта уборки')
-  $('#subtitle').textContent = some
-    ? selected.length
-      ? tr('Выбрано комнат · ') + selected.length
-      : tr('Выберите комнаты')
-    : demo
-      ? areaText(67.6) + (bcLanguage === 'ru' ? '  ·  5 комнат  ·  Демо-карта' : '  ·  5 rooms  ·  Demo map')
-      : data.rooms?.length
-        ? tr('Комнат · ') + data.rooms.length
-        : ''
+  $('#subtitle').textContent = profile()?.mapViewOnly
+    ? phrase('Только просмотр · уборка всей квартиры', 'View only · whole-home cleaning')
+    : some
+      ? selected.length
+        ? tr('Выбрано комнат · ') + selected.length
+        : tr('Выберите комнаты')
+      : demo
+        ? areaText(67.6) +
+          (bcLanguage === 'ru' ? '  ·  5 комнат  ·  Демо-карта' : '  ·  5 rooms  ·  Demo map')
+        : data.rooms?.length
+          ? tr('Комнат · ') + data.rooms.length
+          : ''
   offline.paint()
   $$('#scope button').forEach((e) => e.classList.toggle('selected', (e.dataset.scope === 'some') === some))
   $('#roomlist').hidden = demo || !some
@@ -224,9 +231,9 @@ function update() {
   $$('.page').forEach((e) => (e.hidden = e.id !== current))
   $('#arm').textContent = armed ? tr('Выйти из режима') : tr('Включить пульт')
   $('#arm').disabled = busy || awaiting || !online || (!armed && !demo && ![1, 8].includes(s))
-  $$('.pad button').forEach(
-    (e) => (e.disabled = !armed || (busy && e.dataset.dir !== 'stop' && !e.classList.contains('held'))),
-  )
+  const padBusy = busy && !window.pilot?.stepping
+  for (const e of $$('.pad button'))
+    e.disabled = !armed || (padBusy && e.dataset.dir !== 'stop' && !e.classList.contains('held'))
   window.pilot?.sync()
   $('#direction').textContent = armed
     ? tr('Пульт активен')
@@ -299,12 +306,17 @@ function setZoom(z) {
   }
   transform()
 }
-$('#center').onclick = resetView
+// Reframing the current map must not reset its orientation or camera mode.
+function recenterMap() {
+  atlas.resetPan()
+  setZoom(1)
+}
+$('#center').onclick = recenterMap
 $('#tilt').onclick = () => atlas.toggle()
 $$('[data-zoom]').forEach(
   (b) =>
     (b.onclick = () =>
-      b.dataset.zoom === 'reset' ? resetView() : setZoom(zoom + (b.dataset.zoom === 'out' ? -0.2 : 0.2))),
+      b.dataset.zoom === 'reset' ? recenterMap() : setZoom(zoom + (b.dataset.zoom === 'out' ? -0.2 : 0.2))),
 )
 const vp = $('#viewport')
 vp.addEventListener(
@@ -356,6 +368,8 @@ $('#map').onclick = (e) => {
   const b = e.target.closest('[data-room]')
   if (!b || !supports('rooms') || (moved && vp.contains(b))) return
   const id = +b.dataset.room
+  if (b.closest('.roomHits') && (!online || !data.cloud || atlas.floorPlan?.floor !== data.floor ||
+      !data.rooms?.some((room) => room.id === id))) return
   some = true
   selected = selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]
   mapView()

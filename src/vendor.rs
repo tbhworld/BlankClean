@@ -568,8 +568,10 @@ pub fn device(state: &State, unit: &str, op: &str, value: u8, rooms: &[u32]) -> 
         return Ok(Value::Null);
     }
     let extra = match (login.provider, op) {
-        (RR, "led" | "gentle") | (RR | TY | EC, "childLock") | (EC, "boost") => value <= 1,
-        (RR | EC | TY, "volume") => value <= 100,
+        (RR, "led" | "gentle") | (RR | TY | EC | DH | MV | TR, "childLock") | (EC, "boost") => {
+            value <= 1
+        }
+        (RR | EC | TY | DH | MV | TR, "volume") => value <= 100,
         (TY, "fan") => (1..=4).contains(&value),
         (TY, "water") => (1..=3).contains(&value),
         (EU, "spot") => value == 0,
@@ -654,7 +656,7 @@ fn selected_robot_only_and_no_unrequested_actions() {
           while IFS= read -r line; do
             case "$line" in
               *'"op":"select"'*|*'"op":"poll"'*) echo '{"provider":"dreamehome","model":"dreame.vacuum.r502ka","unit":"dh0123456789abcdef","status":2,"_renew":{"refresh":"private"}}' ;;
-              *'"op":"home"'*) echo '{"ok":true}' ;;
+              *'"op":"home"'*|*'"op":"volume"'*|*'"op":"childLock"'*) echo '{"ok":true}' ;;
               *) exit 1 ;;
             esac
           done
@@ -699,6 +701,11 @@ fn selected_robot_only_and_no_unrequested_actions() {
         2
     );
     assert!(device(&state, "dh0123456789abcdef", "home", 0, &[]).is_ok());
+    for (op, high) in [("volume", 100), ("childLock", 1)] {
+        assert!(device(&state, "dh0123456789abcdef", op, high, &[]).is_ok());
+        assert!(device(&state, "dh0123456789abcdef", op, high + 1, &[]).is_err());
+        assert!(device(&state, "dh0123456789abcdef", op, 0, &[1]).is_err());
+    }
     lock(&state.gate).unwrap().blocked = true;
     assert_eq!(
         device(&state, "dh0123456789abcdef", "home", 0, &[]).unwrap_err(),

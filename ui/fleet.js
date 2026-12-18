@@ -4,23 +4,15 @@ const dreameIds = new Map()
 const homeModels = { ...dreameModels, ...movaModels, ...trouverModels }
 const isHomeCloud = (kind) => ['dreamehome', 'movahome', 'trouver'].includes(kind)
 const rawModel = (id) => id.replace('.cloud.', '.vacuum.')
-for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModels)) {
+for (const [raw, { name, layout, detergent, drive, mapFormat, moisture }] of Object.entries(homeModels)) {
   const kind = trouverModels[raw] ? 'trouver' : movaModels[raw] ? 'movahome' : 'dreamehome'
   const id = Object.hasOwn(models, raw) ? raw.replace('.vacuum.', '.cloud.') : raw
   dreameIds.set(raw, id)
-  if (layout === 'basic') {
-    models[id] = {
-      name,
-      kind,
-      map: null,
-      writes: {},
-      actions: { start: [2, 1], pause: [2, 2], resume: [2, 1], stop: [4, 2], home: [3, 1] },
-      read: { status: [2, 1], faults: [2, 2], battery: [3, 1], time: [4, 2], area: [4, 3] },
-    }
-    continue
-  }
+  const basic = layout === 'basic'
   const packed = ['l10', 'l10s'].includes(layout)
   const d9 = ['d9', 'd9plain'].includes(layout)
+  const fine = layout === 'gen5' || (basic && !!moisture)
+  const water = d9 ? [4, 5] : packed ? [4, 23] : moisture === 'onboard' ? [4, 105] : [28, 1]
   models[id] = {
     name,
     kind,
@@ -30,10 +22,10 @@ for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModel
       resume: [2, 1],
       stop: [4, 2],
       home: [3, 1],
-      rooms: [4, 1],
-      ...(!packed ? { zone: [4, 1] } : {}),
-      ...(drive ? { drive: [4, 15], exit: [4, 15] } : {}),
-      ...(d9
+      ...(!basic ? { rooms: [4, 1] } : {}),
+      ...(!basic && !packed ? { zone: [4, 1] } : {}),
+      ...(!basic && drive ? { drive: [4, 15], exit: [4, 15] } : {}),
+      ...(basic || d9
         ? {}
         : {
             dust: [15, 1],
@@ -50,17 +42,19 @@ for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModel
       area: [4, 3],
       time: [4, 2],
       faults: [2, 2],
-      ...(d9 ? {} : { mode: [4, 23] }),
+      ...(basic || d9 ? {} : { mode: [4, 23] }),
       fan: [4, 4],
-      ...(layout === 'gen5' ? { wetness: [28, 1] } : {}),
-      water: d9 ? [4, 5] : packed ? [4, 23] : [28, 1],
+      volume: [7, 1],
+      childLock: [4, 27],
+      ...(fine ? { wetness: water } : {}),
+      ...(!basic || fine ? { water } : {}),
       brush: [9, 2],
       brushHours: [9, 1],
       side: [10, 2],
       sideHours: [10, 1],
       filter: [11, 1],
       filterHours: [11, 2],
-      ...(d9
+      ...(basic || d9
         ? {}
         : {
             mop: [18, 1],
@@ -73,12 +67,15 @@ for (const [raw, { name, layout, detergent, drive }] of Object.entries(homeModel
           }),
     },
     writes: {
-      ...(d9 ? {} : { mode: packed ? [1, 2, 3] : [1, 2, 3, 4] }),
+      ...(basic || d9 ? {} : { mode: packed ? [1, 2, 3] : [1, 2, 3, 4] }),
       fan: [1, 2, 3, 4],
-      water: [1, 2, 3],
-      ...(layout === 'gen5' ? { wetness: Array.from({ length: 32 }, (_, i) => i + 1) } : {}),
+      volume: [0, 100],
+      childLock: [0, 1],
+      ...(!basic || fine ? { water: [1, 2, 3] } : {}),
+      ...(fine ? { wetness: Array.from({ length: 32 }, (_, i) => i + 1) } : {}),
     },
-    map: kind,
+    map: basic && !mapFormat ? null : kind,
+    mapViewOnly: basic && !!mapFormat,
   }
 }
 const partnerNames = { ecovacs: 'ECOVACS HOME', eufy: 'Eufy Clean', tuya: 'Smart Life / Tuya' }
@@ -395,7 +392,7 @@ const fleet = (() => {
       tr('На базу'),
       p.writes.fan && tr('Мощность'),
       p.writes.water && tr('Подача воды'),
-      p.map && tr('Карта'),
+      p.map && (p.mapViewOnly ? phrase('Просмотр карты', 'Map preview') : tr('Карта')),
       p.actions.rooms && tr('Комнаты'),
       p.actions.zone && tr('Зоны'),
       p.actions.drive && tr('Пульт'),
@@ -494,6 +491,7 @@ const fleet = (() => {
     }
     if (!supports('rooms')) data.rooms = []
     if (profile().writes.wetness) data.wetness = 16
+    if (profile().writes.childLock) data.childLock = 0
     if (profile().controls?.demo) {
       for (const [key, options] of Object.entries(profile().writes))
         data[key] ??= profile().bools.includes(key) ? false : options[0]

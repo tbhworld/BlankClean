@@ -9,7 +9,7 @@ from threading import Lock
 from time import monotonic, sleep
 
 import dreame_map
-from dreame_api import OFFLINE, Cloud, Failure
+from dreame_api import EXPIRED, OFFLINE, Cloud, Failure
 from xiaomi_vacuum_sdk.map.coordinate_system import CoordinateSystem
 
 MODELS = json.loads(Path(__file__).with_name("dreame_models.json").read_text(encoding="utf-8"))
@@ -46,12 +46,14 @@ HOURS = {
     (18, 2): ("mopHours", "146"),
     (20, 2): ("detergentHours", "151"),
 }
-# Keep regular reads within the 15-property limit. Read secondary counters with the hours.
+# Keep regular reads within the 15-property limit. Probe optional controls
+# separately so an unsupported property cannot break status or reconnection.
+PREFERENCES = {(7, 1): ("volume", "91"), (4, 27): ("childLock", "31")}
+MOISTURE = {"pad": (28, 1), "onboard": (4, 105)}
 EXTRA = {k: FIELDS[k] for k in ((18, 1), (20, 1))}
-PERIODIC = {**HOURS, **EXTRA}
+PERIODIC = {**HOURS, **EXTRA, **PREFERENCES}
 STATUS = {k: v for k, v in FIELDS.items() if k not in EXTRA}
-# Recognised models without a verified map/settings layout. Probe the common
-# read-only properties first and only expose whole-house lifecycle actions.
+# These profiles have no verified room, station or remote command layout.
 BASIC = {(2, 1), (2, 2), (3, 1), (4, 2), (4, 3)}
 D9 = ("d9plain", "d9")
 D9_WATER = (4, 5)
@@ -60,8 +62,11 @@ D9_STATUS = {
 }
 D9_STATUS[D9_WATER] = ("water", "9")
 D9_COUNTERS = {k: v for k, v in HOURS.items() if k[0] in (9, 10, 11)}
-READS = {**FIELDS, **HOURS, D9_WATER: ("water", "9")}
+BASIC_EXTRA = {**PREFERENCES, **D9_COUNTERS, **{k: FIELDS[k] for k in ((4, 4), (9, 2), (10, 2), (11, 1))}}
+READS = {**FIELDS, **HOURS, **PREFERENCES, D9_WATER: ("water", "9"), (4, 105): ("water", "71")}
 COUNTER_MAX = {
+    "volume": 100,
+    "childLock": 1,
     "battery": 100,
     "dock": 7,
     "dustState": 7,
@@ -70,6 +75,7 @@ COUNTER_MAX = {
 }
 MODES = {2: 1, 1: 2, 0: 3, 3: 4}  # low bits with mop lifting
 WRITES = {"wetness": (28, 1), "fan": (4, 4), "mode": (4, 23), "water": (28, 1)}
+WRITES.update({name: key for key, (name, _) in PREFERENCES.items()})
 DOCK = {"wash": "2,1", "pauseWash": "1,0", "resumeWash": "1,1", "dry": "3,1", "stopDry": "3,0"}
 ACTIONS = {"start": (2, 1), "resume": (2, 1), "pause": (2, 2), "stop": (4, 2), "home": (3, 1)}
 STATES = {
@@ -109,7 +115,11 @@ STATES = {
 }
 
 
-def readings(rows, layout="gen5"):
+def paused_task(task, activity):
+    return task in (6, 7, 8, 9, 12, 13, 14, 15) or (activity == 1 and task != 0)
+
+
+def readings(rows, layout="gen5", moisture=None):
     out = {}
     task = activity = None
     if not isinstance(rows, list):
@@ -119,11 +129,17 @@ def readings(rows, layout="gen5"):
             continue
         key = (row.get("siid"), row.get("piid"))
         value = row.get("value")
-        if not all(type(v) is int for v in key) or key not in READS or type(value) is not int:
+        if not all(type(v) is int for v in key) or key not in READS:
             continue
-        if layout == "basic" and key not in BASIC:
+        if key == (4, 27) and type(value) is bool:
+            value = int(value)
+        if type(value) is not int:
             continue
-        if layout in D9 and key not in D9_STATUS and key not in D9_COUNTERS:
+        if layout == "basic" and key not in BASIC and key not in BASIC_EXTRA and key != moisture:
+            continue
+        if layout in D9 and key not in D9_STATUS and key not in D9_COUNTERS and key not in PREFERENCES:
+            continue
+        if key in MOISTURE.values() and key != ((28, 1) if layout == "gen5" else moisture):
             continue
         if key == D9_WATER and layout not in D9:
             continue
@@ -144,7 +160,7 @@ def readings(rows, layout="gen5"):
             out[name] = value + 1
         elif key == D9_WATER and 1 <= value <= 3:
             out[name] = value
-        elif name == "water" and layout == "gen5" and 1 <= value <= 32:
+        elif key in MOISTURE.values() and 1 <= value <= 32:
             out["wetness"] = value
             out[name] = 1 if value < 6 else 3 if value > 26 else 2
         elif name == "mode" and 0 <= value <= 0x7FFFFFFF:
@@ -159,7 +175,7 @@ def readings(rows, layout="gen5"):
     if out.get("status") in (None, 1, 4, 5, 16, 17):
         if task == 0 and activity in (0, 17):
             out["status"] = 1
-        elif task in (6, 7, 8, 9, 12, 13, 14, 15) or activity == 1 and task != 0:
+        elif paused_task(task, activity):
             out["status"] = 5
     return out
 
@@ -185,8 +201,8 @@ class Robot:
         self.armed_until = 0
         self.neutral_pending = False
         self.home_lock_until = 0
-        self.hours = {}
-        self.next_hours = 0
+        self.optional = {}
+        self.next_optional = 0
         self.dirty = False
         self.last = None
 
@@ -196,6 +212,15 @@ class Robot:
         if profile is None:
             raise Failure(UNSUPPORTED)
         return profile["layout"]
+
+    @property
+    def map_format(self):
+        layout = self.layout
+        return self.catalog[self.api.model].get("mapFormat", layout)
+
+    @property
+    def moisture(self):
+        return MOISTURE.get(self.catalog[self.api.model].get("moisture"))
 
     def discover(self):
         choices = []
@@ -219,7 +244,7 @@ class Robot:
 
     def changed(self, rows):
         with self.lock:
-            values = readings(rows, self.layout)
+            values = readings(rows, self.layout, self.moisture)
             if not self.has_detergent:
                 values.pop("detergent", None)
                 values.pop("detergentHours", None)
@@ -233,14 +258,27 @@ class Robot:
         layout = self.layout
         if fields is FIELDS:
             fields = D9_STATUS if layout in D9 else STATUS
-        elif fields is HOURS:
-            fields = D9_COUNTERS if layout in D9 else PERIODIC
+            if layout == "basic":
+                fields = {k: v for k, v in fields.items() if k in BASIC}
         params = [
             {"did": ref, "siid": s, "piid": p}
             for (s, p), (_, ref) in fields.items()
-            if (layout != "basic" or (s,p) in BASIC) and not ((layout != "gen5" and s == 28) or (not self.has_detergent and s == 20))
+            if not ((layout != "gen5" and s == 28 and self.moisture != (s, p)) or (not self.has_detergent and s == 20))
         ]
-        return readings(self.api.send("get_properties", params), layout)
+        return readings(self.api.send("get_properties", params), layout, self.moisture)
+
+    def read_optional(self):
+        fields = PERIODIC
+        if self.layout == "basic":
+            fields = BASIC_EXTRA.copy()
+            if self.moisture:
+                fields[self.moisture] = READS[self.moisture]
+        elif self.layout in D9:
+            fields = {**D9_COUNTERS, **PREFERENCES}
+        keys = {name for name, _ in fields.values()}
+        if "water" in keys:
+            keys.add("wetness")
+        return {k: v for k, v in self.read(fields).items() if k in keys}
 
     def poll(self, force=False):
         active = self.values.get("status") in (4, 5, 6, 7, 12, 14, 16, 17) or self.values.get("dock")
@@ -257,21 +295,26 @@ class Robot:
             fresh = self.read(FIELDS)
             if "status" not in fresh or "battery" not in fresh:
                 raise Failure(OFFLINE)
-            if (
-                any(name.removesuffix("Hours") in fresh for name, _ in HOURS.values())
-                and monotonic() >= self.next_hours
-            ):
-                self.next_hours = monotonic() + 300
+            probe = self.layout == "basic" or "fan" in fresh or any(
+                name.removesuffix("Hours") in fresh for name, _ in HOURS.values()
+            )
+            if force or (monotonic() >= self.next_optional and (probe or self.optional)):
+                self.next_optional = monotonic() + 300
                 try:
-                    self.hours = {k: v for k, v in self.read(HOURS).items() if k.endswith("Hours") or k in ("mop", "detergent")}
-                except (Failure, OSError, TypeError, ValueError, KeyError, AttributeError):
-                    self.hours = {}  # optional counters must not break basic controls
-            fresh.update(self.hours)
+                    self.optional = self.read_optional()
+                except Failure as err:
+                    if str(err) == EXPIRED:
+                        raise
+                    self.optional = {}
+                except (OSError, TypeError, ValueError, KeyError, AttributeError):
+                    self.optional = {}
+            fresh.update(self.optional)
             self.values = fresh
             self.dirty = False
             self.last = monotonic()
         with self.lock:
             self.values.update(self.pending)
+            self.optional.update({k: v for k, v in self.pending.items() if k in self.optional})
             self.pending.clear()
         return {
             **self.values,
@@ -283,11 +326,13 @@ class Robot:
             "rooms": self.rooms,
             "floor": self.floor,
             "cloud": False,
-            "hasCloud": self.layout != "basic",
+            "hasCloud": self.map_format in dreame_map.MAP_IV,
         }
 
     def map(self):
-        data, rooms, floor = dreame_map.read(self.api, self.layout)
+        data, rooms, floor = dreame_map.read(self.api, self.map_format)
+        if self.layout == "basic":
+            rooms = []  # Render geometry without exporting selectable room IDs.
         result = dreame_map.render(data, rooms)
         self.rooms, self.floor = rooms, floor
         stamp = secrets.randbits(32)
@@ -303,7 +348,7 @@ class Robot:
         # Skip PNG generation and geometry rebuild on intermediate live frames.
         if not self.frame:
             raise Failure(dreame_map.NO_MAP)
-        data, _, floor = dreame_map.current(self.api, dreame_map.MAP_IV[self.layout])
+        data, _, floor = dreame_map.current(self.api, dreame_map.MAP_IV[self.map_format])
         if floor != self.floor or self.grid(data) != self.frame[2]:
             self.frame = None
             raise Failure(dreame_map.CHANGED)
@@ -361,19 +406,14 @@ class Robot:
             self._motion(0, 0)
             self.neutral_pending = False
 
-    def _check_home(self):
-        # The robot plans its route. Only ask it to dock once, with a fresh
-        # consistent state, never as a way to leave manual driving.
-        self.last = None
-        started = monotonic()
-        if self.neutral_pending or started < self.home_lock_until:
-            raise Failure("dock.wait")
-        fields = ((2, 1), (2, 2), (4, 1), (4, 25))
+    def _control_state(self, fields, error):
+        # Ask only for the guard fields. Never move on cached telemetry or
+        # infer idle from activity when the robot omitted its actual state.
         rows = self.api.send("get_properties", [
             {"did": FIELDS[k][1], "siid": k[0], "piid": k[1]} for k in fields
         ])
-        if not isinstance(rows, list) or monotonic() - started > 3:
-            raise Failure("dock.wait")
+        if not isinstance(rows, list):
+            raise Failure(error)
         observed = {}
         for row in rows:
             if not isinstance(row, dict) or row.get("code", 0) != 0:
@@ -381,11 +421,22 @@ class Robot:
             key = row.get("siid"), row.get("piid")
             if key not in fields:
                 continue
-            if key in observed or type(row.get("value")) is not int:
-                raise Failure("dock.wait")
+            if not all(type(v) is int for v in key) or key in observed or type(row.get("value")) is not int:
+                raise Failure(error)
             observed[key] = row["value"]
-        if (observed.get((2, 1)) not in (1, 2, 3, 7, 12)
-                or observed.get((2, 2)) != 0 or observed.get((4, 25)) != 0
+        if observed.get((2, 2)) != 0 or observed.get((4, 25)) != 0:
+            raise Failure(error)
+        return observed
+
+    def _check_home(self):
+        # The robot plans its route. Only ask it to dock once, with a fresh
+        # consistent state, never as a way to leave manual driving.
+        self.last = None
+        started = monotonic()
+        if self.neutral_pending or started < self.home_lock_until:
+            raise Failure("dock.wait")
+        observed = self._control_state(((2, 1), (2, 2), (4, 1), (4, 25)), "dock.wait")
+        if (monotonic() - started > 3 or observed.get((2, 1)) not in (1, 2, 3, 7, 12)
                 or observed.get((4, 1)) not in (0, 1, 2, 4, 5, 17, 18, 19, 20)):
             raise Failure("dock.wait")
         self.home_lock_until = monotonic() + 15
@@ -400,22 +451,22 @@ class Robot:
             return {"ok": True}
         if self.neutral_pending:
             raise Failure("remote.unconfirmed")
-        if op != "enter" and monotonic() >= self.armed_until:
+        deadline = self.armed_until
+        self.armed_until = 0
+        if op != "enter" and monotonic() >= deadline:
             raise Failure(UNSUPPORTED)
         issued = monotonic()
-        current = self.read(FIELDS)
+        current = self._control_state(((2, 1), (2, 2), (4, 25), (4, 1), (4, 7)), REJECTED)
         if monotonic() - issued > 2:
-            self.armed_until = 0
             raise Failure(OFFLINE)
-        if current.get("status") not in (1, 8) or current.get("faults") != [] or current.get("dock") != 0:
-            self.armed_until = 0
+        if (STATES.get(current.get((2, 1))) not in (1, 8)
+                or paused_task(current.get((4, 7)), current.get((4, 1)))):
             raise Failure(REJECTED)
         if op != "enter":
-            if monotonic() >= self.armed_until:
+            if monotonic() >= deadline:
                 raise Failure(UNSUPPORTED)
             speed, turn = {"forward": (100, 0), "left": (0, 30), "right": (0, -30)}[op]
             # A hold can request another step only after this step and its stop have completed.
-            self.armed_until = 0
             self.last = None
             self.neutral_pending = True
             try:
@@ -427,10 +478,14 @@ class Robot:
         return {"ok": True}
 
     def setting(self, op, value):
-        limit = {"wetness": 32, "water": 3}.get(op, 4)
-        if op == "wetness" and self.layout != "gen5":
+        minimum = 0 if op in ("childLock", "volume") else 1
+        limit = {"wetness": 32, "water": 3, "volume": 100, "childLock": 1}.get(op, 4)
+        if type(value) is not int or op not in self.values or not minimum <= value <= limit:
             raise Failure(UNSUPPORTED)
-        if type(value) is not int or op not in self.values or not 1 <= value <= limit:
+        if self.layout == "basic":
+            if op not in ("fan", "volume", "childLock") and not (self.moisture and op in ("wetness", "water")):
+                raise Failure(UNSUPPORTED)
+        elif op == "wetness" and self.layout != "gen5":
             raise Failure(UNSUPPORTED)
         if self.layout in D9 and op == "mode":
             raise Failure(UNSUPPORTED)
@@ -438,6 +493,17 @@ class Robot:
         if packed and op == "mode" and value == 4:
             raise Failure(UNSUPPORTED)
         siid, piid = WRITES[op]
+        boolean_lock = False
+        if self.layout == "basic" or (siid, piid) in PREFERENCES:
+            if op in ("water", "wetness"):
+                siid, piid = self.moisture
+            # A cached value or an MQTT update alone must never authorise a
+            # write. Re-read just this property on the selected robot.
+            key = (siid, piid)
+            rows = self.api.send("get_properties", [{"siid": siid, "piid": piid, "did": READS[key][1]}])
+            if not isinstance(rows, list) or len(rows) != 1 or op not in readings(rows, self.layout, self.moisture):
+                raise Failure(UNSUPPORTED)
+            boolean_lock = op == "childLock" and type(rows[0]["value"]) is bool
         if op == "mode" or (packed and op == "water"):
             # Other bytes store washing frequency and mop moisture. Read before modifying.
             rows = self.api.send("get_properties", [{"siid": 4, "piid": 23, "did": "27"}])
@@ -454,8 +520,8 @@ class Robot:
             raw = value
         elif op == "water":
             raw = (5, 16, 27)[value - 1]
-        elif op == "wetness":
-            raw = value
+        elif op in ("wetness", "childLock", "volume"):
+            raw = bool(value) if boolean_lock else value
         else:
             raw = value - 1
         self.last = None
@@ -473,8 +539,10 @@ class Robot:
         # A preset may contain several consecutive settings. Keep the acknowledged
         # level for room commands and force the next poll to verify the result.
         self.values[op] = value
-        if siid == 28:
+        if (siid, piid) in MOISTURE.values():
             self.values.update(wetness=raw, water=1 if raw < 6 else 3 if raw > 26 else 2)
+        if self.layout == "basic" or (siid, piid) in PREFERENCES:
+            self.next_optional = 0
         self.last = monotonic()
         self.dirty = True
         return {"ok": True}
@@ -527,8 +595,11 @@ class Robot:
             return self.poll()
         if req.get("unit") != self.unit:
             raise Failure(UNSUPPORTED)
-        if self.layout == "basic" and (op not in (*ACTIONS,"poll","refresh") or req.get("rooms")):
-            raise Failure(UNSUPPORTED)
+        if self.layout == "basic":
+            if req.get("rooms") or op not in (*ACTIONS, "poll", "refresh", "map", "pose", *WRITES):
+                raise Failure(UNSUPPORTED)
+            if op in ("map", "pose") and self.map_format not in dreame_map.MAP_IV:
+                raise Failure(UNSUPPORTED)
         if op in ("enter", "forward", "left", "right", "exit"):
             return self.remote(op)
         if op in ("poll", "refresh"):

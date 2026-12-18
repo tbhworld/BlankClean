@@ -61,6 +61,8 @@ window.compatUI = (() => {
     wetness: t('Влажность салфеток', 'Mop moisture'),
     carpet: tr('Ковры'),
     boost: tr('Усиление на коврах'),
+    detect: tr('Распознавание ковров'),
+    showCarpet: tr('Ковры на карте'),
     avoid: tr('Обход препятствий'),
     first: tr('Сначала ковры'),
     deep: tr('Глубокая чистка ковров'),
@@ -272,17 +274,23 @@ window.compatUI = (() => {
         data.cloud ? vendorName(p.kind) : t('Отключена', 'Disabled'),
         data.cloud ? 'available' : 'pending',
       )
-      row(tr('Комнаты'), String(data.rooms?.length || 0), data.rooms?.length ? 'available' : 'pending')
+      if (p.mapViewOnly) row(t('Уборка по комнатам', 'Room cleaning'), no, '')
+      else row(tr('Комнаты'), String(data.rooms?.length || 0), data.rooms?.length ? 'available' : 'pending')
       if (supports('zone'))
         row(
           tr('Зоны'),
           data.cloud ? t('На карте', 'On the map') : t('Нужна карта', 'Map required'),
           data.cloud ? 'available' : 'pending',
         )
-      $('#capNote').textContent = t(
-        'Нужны аккаунт Dreamehome и интернет. Поддержка модели экспериментальная.',
-        'Requires a Dreamehome account and internet. Experimental model support.',
-      ).replace('Dreamehome', vendorName(p.kind))
+      $('#capNote').textContent = p.mapViewOnly
+        ? t(
+            'Карта доступна только для просмотра. Уборка запускается для всей квартиры.',
+            'The map is view-only. Cleaning covers the whole home.',
+          )
+        : t(
+            'Нужны аккаунт Dreamehome и интернет. Поддержка модели экспериментальная.',
+            'Requires a Dreamehome account and internet. Experimental model support.',
+          ).replace('Dreamehome', vendorName(p.kind))
     } else {
       row(t('Управление и показания', 'Controls and readings'), local, 'available')
       row(

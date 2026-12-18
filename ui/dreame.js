@@ -77,9 +77,11 @@ window.dreameUI = (() => {
       detail.textContent =
         (supported
           ? homeModels[d.model].name +
-            (homeModels[d.model].layout === 'basic'
-              ? phrase(' · Базовое управление', ' · Basic controls')
-              : '')
+            (homeModels[d.model].mapFormat
+              ? phrase(' · Просмотр карты', ' · View-only map')
+              : homeModels[d.model].layout === 'basic'
+                ? phrase(' · Базовое управление', ' · Basic controls')
+                : '')
           : tr('Нет профиля для этой модели')) +
         ' · ' +
         d.model

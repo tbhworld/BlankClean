@@ -1,9 +1,9 @@
-BlankClean 1.6.1 CloudBridge sources
+BlankClean 1.6.2 CloudBridge sources
 
 Source code for the adapter, build scripts and pinned requirements
-https://github.com/tbhworld/BlankClean/tree/v1.6.1/bridge
-https://github.com/tbhworld/BlankClean/blob/v1.6.1/docs/build.md
-https://github.com/tbhworld/BlankClean/blob/v1.6.1/.github/workflows/desktop.yml
+https://github.com/tbhworld/BlankClean/tree/v1.6.2/bridge
+https://github.com/tbhworld/BlankClean/blob/v1.6.2/docs/build.md
+https://github.com/tbhworld/BlankClean/blob/v1.6.2/.github/workflows/desktop.yml
 
 The desktop and the separately launched CloudBridge communicate through
 private pipes. BlankClean's own code is available under the MIT license.
