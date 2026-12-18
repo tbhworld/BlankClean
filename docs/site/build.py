@@ -98,7 +98,9 @@ for provider, source in [("local", "src/models.json"), ("dreame", "bridge/dreame
         else:
             # Matches the cloud profile variants in ui/fleet.js.
             features = []
-            if layout != "basic":
+            if layout == "basic" and info.get("mapFormat"):
+                features.append("map")
+            elif layout != "basic":
                 features.extend(["rooms", "map"])
                 if layout not in {"l10", "l10s"}:
                     features.append("zone")

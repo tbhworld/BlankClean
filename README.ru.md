@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-macOS-arm64.zip"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/mac-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/mac-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/mac-dark.png"><img src="docs/art/mac-light.png" width="31.3%" alt="Скачать для macOS · Apple silicon"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64-setup.exe"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/win-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/win-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/win-dark.png"><img src="docs/art/win-light.png" width="31.3%" alt="Скачать для Windows · x64"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.AppImage"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/linux-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/linux-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/linux-dark.png"><img src="docs/art/linux-light.png" width="31.3%" alt="Скачать для Linux · AppImage"></picture></a>
+  <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean-macOS-arm64.zip"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/mac-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/mac-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/mac-dark.png"><img src="docs/art/mac-light.png" width="31.3%" alt="Скачать для macOS · Apple silicon"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_x64-setup.exe"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/win-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/win-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/win-dark.png"><img src="docs/art/win-light.png" width="31.3%" alt="Скачать для Windows · x64"></picture></a>&nbsp; <a href="https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_amd64.AppImage"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/art/readme/linux-dark-mobile.png"><source media="(max-width: 700px)" srcset="docs/art/readme/linux-light-mobile.png"><source media="(prefers-color-scheme: dark)" srcset="docs/art/linux-dark.png"><img src="docs/art/linux-light.png" width="31.3%" alt="Скачать для Linux · AppImage"></picture></a>
 </p>
 
 <p align="center">
@@ -69,7 +69,9 @@
 
 **Dreame L50s Pro Ultra.** Владелец сообщил об отклонении от маршрута при возврате на базу. Пока причина не установлена, используйте Dreamehome или кнопку на самом роботе и следите за его движением. [Подробности](docs/dreamehome.md#русский)
 
-**1 004 профиля** включают 268 локальных, 560 Dreamehome, 149 MOVAhome и 27 TROUVER. Региональные варианты считаются отдельно. У 202 профилей доступны только базовые команды. Для облачных подключений Roborock, ECOVACS, Eufy и Tuya совместимость проверяется после входа.
+**1 004 профиля** включают 268 локальных, 560 Dreamehome, 149 MOVAhome и 27 TROUVER. Региональные варианты считаются отдельно. Для облачных подключений Roborock, ECOVACS, Eufy и Tuya совместимость проверяется после входа.
+
+**Просмотр карты.** Для 202 профилей Dreamehome, MOVAhome и TROUVER можно включить загрузку карты в разделе **Подключение**. Для них доступна уборка всей квартиры. Мощность и ресурс расходников отображаются, если робот передаёт эти данные. Новые функции проверены на симуляторе.
 
 Подключения TROUVER, ECOVACS, Eufy и Tuya проверены на симуляторе. У ECOVACS, Eufy и Tuya пока нет карт. При входе в Tuya проверьте разрешения. Подтверждение может отображаться от имени **Home Assistant** и предоставлять доступ **ко всем устройствам дома**.
 
@@ -84,21 +86,17 @@
 ## Подробнее
 
 <details>
-<summary><strong>Что нового в 1.6.1</strong></summary>
+<summary><strong>Что нового в 1.6.2</strong></summary>
 
-**Интерактивные 3D-модели.** Откройте **Обзор → Устройство**, поверните робота и выберите деталь, чтобы посмотреть её состояние или перейти к настройкам. Обновили модели Xiaomi S40 Pro, Dreame L50s Pro Ultra и Roborock S7. [Посмотреть боковую щётку в деморежиме](docs/site/guides/ru-hardware.png).
+**Выбор комнат.** На совместимых 2D-картах Dreamehome, MOVAhome и TROUVER нажмите на комнату, чтобы выбрать её. Повторное нажатие снимает выделение. Проверьте подсветку и нажмите **Начать уборку**. При центрировании сохраняются угол карты и режим камеры. [Пример в деморежиме](docs/site/guides/ru-rooms.png).
 
-**Проверка возможностей.** В разделе **Обзор → Возможности → Проверить** можно обновить показания без запуска уборки. Команды из профиля и настройки, которые передал робот, показаны отдельно.
+**Больше настроек.** Для Dreamehome, MOVAhome и TROUVER приложение проверяет доступность громкости и блокировки кнопок. Для 72 профилей Xiaomi Home добавили блокировку кнопок, распознавание ковров или их отображение на карте. Нажмите **Обзор → Возможности → Проверить**, чтобы узнать, что доступно вашему роботу.
 
-**Точки на карте.** Нажмите правой кнопкой на актуальной 2D- или 3D-карте, чтобы сохранить точку в избранное или наметить небольшую зону уборки. Совместимый [Roborock V1](docs/roborock.md#русский) можно отправить в точку после подтверждения. Избранное хранится на этом компьютере.
-
-**Настройки роботов.** На совместимых моделях Dreamehome, MOVAhome и TROUVER доступны 32 уровня влажности салфеток. У Roborock, ECOVACS и Tuya появились дополнительные настройки, у некоторых Eufy — точечная уборка. Новые команды проверены на симуляторе. Доступность зависит от модели и прошивки.
-
-**Компактные окна.** Длинные названия помещаются над 3D-моделью, фон диалогов стал непрозрачным, а список остаётся на месте при обновлении показаний.
+**L50s Pro Ultra и Complete.** Пульт быстрее реагирует на удержание кнопки и по-прежнему ждёт подтверждения остановки после каждого шага. В 3D повернули модель базы на 90° против часовой стрелки. Поправка меняет только изображение. [Что важно знать о возврате на базу](docs/dreamehome.md#русский).
 
 **Обновление с 1.4.3 и выше.** Откройте **Настройки → Обновления**. Приложение проверяет GitHub при запуске и каждые 30 минут. Установка требует подтверждения. Для версии 1.3 и более ранних нужна ручная установка. [Как работают обновления](docs/updates.md)
 
-[Список изменений и загрузки](https://github.com/tbhworld/BlankClean/releases/tag/v1.6.1)
+[Список изменений и загрузки](https://github.com/tbhworld/BlankClean/releases/tag/v1.6.2)
 
 </details>
 
@@ -107,9 +105,9 @@
 
 | Система | Пакет | Где хранится подключение |
 | --- | --- | --- |
-| macOS 14+ · Apple silicon | [ZIP](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-macOS-arm64.zip) | Связка ключей |
-| Windows x64 · WebView2 | [EXE](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64-setup.exe) или [MSI](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_x64_en-US.msi) | Диспетчер учётных данных |
-| Linux x86-64 | [AppImage](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.AppImage), [DEB](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean_1.6.1_amd64.deb) или [RPM](https://github.com/tbhworld/BlankClean/releases/download/v1.6.1/BlankClean-1.6.1-1.x86_64.rpm) | Secret Service |
+| macOS 14+ · Apple silicon | [ZIP](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean-macOS-arm64.zip) | Связка ключей |
+| Windows x64 · WebView2 | [EXE](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_x64-setup.exe) или [MSI](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_x64_en-US.msi) | Диспетчер учётных данных |
+| Linux x86-64 | [AppImage](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_amd64.AppImage), [DEB](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean_1.6.2_amd64.deb) или [RPM](https://github.com/tbhworld/BlankClean/releases/download/v1.6.2/BlankClean-1.6.2-1.x86_64.rpm) | Secret Service |
 
 Версия для Mac подписана локально без нотариализации Apple. Установщики для Windows без подписи издателя. В Linux для сохранения входа разблокируйте Secret Service. Если хранилище недоступно, подключение работает в текущем сеансе.
 

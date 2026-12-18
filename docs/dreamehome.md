@@ -6,9 +6,19 @@
 
 If your robot reports a value from 1 to 32, open **Advanced controls → Robot → Mop moisture** and select **Apply**. The three water levels on the main screen are shortcuts for the same setting. This option is available on compatible Gen 5 profiles in Dreamehome, MOVAhome and TROUVER.
 
-## Catalog in 1.5.1
+## Model-specific controls in 1.6.2
 
-There are 560 [Dreamehome](../bridge/dreame_models.json) and 149 [MOVAhome](../bridge/mova_models.json) profiles, including regional IDs. Entries marked `basic` have no maps, room selection, station settings or remote control. Check your robot’s capabilities after connecting. [TROUVER and other accounts](accounts.md) have separate sign-in options.
+Open **Advanced controls → Robot** to adjust volume and button lock when the device reports them. To refresh available readings, use **Overview → Capabilities → Check**. BlankClean checks each new setting again before writing it.
+
+- 181 [Dreamehome](../bridge/dreame_models.json), 17 [MOVAhome](../bridge/mova_models.json) and 4 [TROUVER](../bridge/trouver_models.json) profiles can report suction and remaining brush and filter life. 60 of these Dreame profiles also check for fine moisture control. The account and firmware determine which values are available.
+- For profiles marked **View-only map**, enable map downloads under **Connection**. You can view the robot on the map when it provides a live position. These profiles still clean the whole home. Room, zone, station and driving commands remain disabled.
+
+### Map and remote controls in 1.6.2
+
+- **Recenter** and the zoom percentage return the map to 100% and clear the pan offset. Rotation, camera tilt and Follow or Free mode stay as you set them.
+- On a live **2D map** with room cleaning, click inside a room to select it. Click again to deselect. The highlighted rooms match the buttons below the map. Press **Start cleaning** separately.
+- For the **L50s Pro Ultra and Complete**, the 3D dock now faces 90° counterclockwise from its previous orientation. This display adjustment still needs confirmation on hardware. It leaves the robot’s navigation unchanged.
+- **Remote** can pick up a new direction held while the previous step finishes. It checks the robot before each step and waits for the stop acknowledgement. Cloud latency can still cause pauses.
 
 ## Maps and remote control in 1.5.1
 
@@ -61,9 +71,19 @@ Check state in the official app before repeating a command that timed out. Depar
 
 Если робот передаёт значение от 1 до 32, откройте **Расширенное управление → Пылесос → Влажность салфеток**, выберите уровень и нажмите **Применить**. Три уровня подачи воды на главном экране меняют тот же параметр. Точная настройка доступна на совместимых профилях Gen 5 в Dreamehome, MOVAhome и TROUVER.
 
-### Каталог в версии 1.5.1
+### Расширенная поддержка моделей в 1.6.2
 
-В каталоге 560 профилей [Dreamehome](../bridge/dreame_models.json) и 149 профилей [MOVAhome](../bridge/mova_models.json), включая региональные варианты. У профилей с пометкой `basic` нет карт, выбора комнат, настроек станции и пульта. Проверьте возможности робота после подключения. У [TROUVER и других сервисов](accounts.md#русский) отдельные способы входа.
+Откройте **Расширенное управление → Пылесос**, чтобы изменить громкость и блокировку кнопок, если устройство передаёт эти настройки. В разделе **Обзор → Возможности → Проверить** можно обновить показания. Перед изменением каждой новой настройки BlankClean повторно запрашивает её у робота.
+
+- У 181 профиля [Dreamehome](../bridge/dreame_models.json), 17 [MOVAhome](../bridge/mova_models.json) и 4 [TROUVER](../bridge/trouver_models.json) добавлена проверка мощности и остатка ресурса щёток и фильтра. У 60 из этих профилей Dreame также проверяется точная регулировка влажности. Набор показаний зависит от аккаунта и прошивки.
+- Для профилей с пометкой **Просмотр карты** включите загрузку карты в разделе **Подключение**. Если робот передаёт текущую позицию, её можно увидеть на плане. Уборка запускается для всей квартиры. Команды для отдельных комнат и зон, управление станцией и пульт отключены.
+
+#### Карта и пульт в 1.6.2
+
+- **Центрирование** и нажатие на процент масштаба возвращают карту к 100% и убирают сдвиг. Угол, наклон, слежение за роботом и свободная камера сохраняются.
+- На актуальной **2D-карте** с поддержкой уборки по комнатам нажмите внутри комнаты, чтобы выбрать её. Повторное нажатие снимает выделение. Подсветка совпадает с выбором на кнопках под картой. Уборка запускается отдельно.
+- У **L50s Pro Ultra и Complete** развернули 3D-модель базы на 90° против часовой стрелки. Поправку ещё нужно проверить на реальном устройстве. Навигация робота осталась прежней.
+- **Пульт** подхватывает новое направление, если удерживать его до завершения предыдущего шага. Перед каждым шагом приложение проверяет состояние робота и ждёт подтверждения остановки. Из-за задержек связи с облаком возможны паузы.
 
 ### Карта и пульт в 1.5.1
 

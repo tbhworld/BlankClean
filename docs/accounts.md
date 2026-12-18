@@ -4,7 +4,7 @@ In **Add robot**, choose the app the robot is already paired with. Nearby discov
 
 | App | How to connect | Beta features |
 | --- | --- | --- |
-| TROUVER | Select the account region and sign in | Catalog match required. Basic profiles disable maps, room selection, station settings and remote driving. |
+| TROUVER | Select the account region and sign in | Catalog match required. Profiles marked “View-only map” support whole-home cleaning. Enable maps in Connection to view the floor plan. |
 | ECOVACS HOME | Choose the country of registration and sign in. Enter the email code if requested | Compatible MQTT DEEBOT vacuums with status and command support in deebot-client. No XMPP or mowers. |
 | Eufy Clean | Sign in with email and password | MQTT vacuum models using the newer 152/153 command and state protocol. Tuya-only Eufy models are excluded. |
 | Smart Life / Tuya Smart | Enter the user code from Account and Security, scan the QR code in the mobile app and confirm | Uses the Home Assistant sharing channel. The authorization screen can say Home Assistant and the grant can include the entire home. BlankClean lists only vacuum devices (category `sd`) and uses the selected device’s command schema. |
@@ -21,7 +21,7 @@ See [build checks](build.md), [Eufy attribution](../licenses/eufy.txt) and [clou
 
 В окне «Добавить робота» выберите приложение, в котором уже зарегистрирован пылесос. Для подключения по локальной сети через IP и токен miIO вход в облако не нужен. Режим «Только локальная сеть» отключает вход в облачные сервисы.
 
-- **TROUVER.** Выберите регион аккаунта и войдите. Для моделей с базовым профилем недоступны карты, выбор комнат, настройки станции и пульт.
+- **TROUVER.** Выберите регион аккаунта и войдите. Для моделей с пометкой «Просмотр карты» доступна уборка всей квартиры. Загрузку плана можно включить в настройках подключения.
 - **ECOVACS HOME.** Выберите страну регистрации и войдите с помощью почты и пароля. Если сервис запросит подтверждение, введите код из письма. Поддерживаются совместимые DEEBOT с MQTT.
 - **Eufy Clean.** Нужны почта и пароль от аккаунта. Поддерживаются модели с новым протоколом MQTT. Роботы Eufy, которые работают только через Tuya, пока недоступны.
 - **Smart Life / Tuya.** В мобильном приложении откройте «Я → Настройки → Учётная запись и безопасность». Введите код пользователя в BlankClean и отсканируйте QR-код телефоном. Подтверждение может отображаться от имени **Home Assistant** и открывать доступ ко всем устройствам дома. Перед подтверждением проверьте разрешения. BlankClean показывает только пылесосы.

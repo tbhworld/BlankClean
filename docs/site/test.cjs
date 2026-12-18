@@ -96,6 +96,15 @@ async function verify(browser, lang, width) {
       )
   }
   await p.fill('#search', '')
+  if (stats.releases.some((r) => r.tag === 'v1.6.2')) {
+    for (const id of ['dreame.vacuum.r2423a', 'mova.vacuum.r2533h', 'trouver.vacuum.r2461r']) {
+      await p.fill('#search', id)
+      const details = await p.innerText('#profile')
+      assert(details.includes(ru ? 'Только просмотр' : 'View only'), id)
+      assert(details.includes(ru ? 'Вся квартира' : 'Whole home'), id)
+    }
+    await p.fill('#search', '')
+  }
   for (const key of ['qr', 'roborock', 'dreame', 'trouver', 'eufy', 'tuya', 'mova', 'ecovacs']) {
     await p.selectOption('#provider', key)
     assert(await p.locator('#profile dl').count())

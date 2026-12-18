@@ -226,8 +226,8 @@ for (const key of ['dreame', 'mova', 'trouver'])
       'Выберите робота. Для автовхода оставьте сохранение включённым. Разрешите загрузку карты, если она доступна.',
     ),
     t(
-      'Check the account region and model ID. Basic profiles lack maps and room cleaning. A mapped robot needs a saved floor with rooms.',
-      'Проверьте регион аккаунта и код модели. У базовых профилей нет карт и уборки по комнатам. Для уборки по комнатам нужен сохранённый план с разметкой.',
+      'Check your region and model ID. If the map is marked “View only”, you can clean the whole home. Room selection requires a compatible model and a saved floor with rooms.',
+      'Проверьте регион и код модели. С пометкой «Только просмотр» можно запустить уборку всей квартиры. Для выбора комнат нужны совместимая модель и сохранённый план с разметкой.',
     ),
   ]
 const guideNames = { qr: 'xiaomi', dreame: 'dreamehome', mova: 'dreamehome', roborock: 'roborock' }
@@ -359,11 +359,13 @@ function showProfile(entry, selected) {
   } else {
     property(t('Cloud control', 'Облачное управление'), extra ? check : beta, 'conditional')
   }
-  if (basic) property(t('Commands', 'Команды'), t('Basic controls', 'Только базовые'), 'conditional')
+  if (basic) property(t('Cleaning', 'Уборка'), t('Whole home', 'Вся квартира'), 'conditional')
   for (const [k, label] of features) {
     if (extra) {
       const viaAccount = service === 'roborock' && (k === 'map' || k === 'rooms')
       property(label, viaAccount ? t('V1 only', 'Только V1') : no, viaAccount ? 'conditional' : '')
+    } else if (basic && k === 'map' && entry.features.includes(k)) {
+      property(label, t('View only', 'Только просмотр'), 'conditional')
     } else {
       const provided = entry.features.includes(k)
       const text =
@@ -501,6 +503,14 @@ renderResults()
 // Dates, links and new releases come from the public GitHub release list.
 // Handwritten notes provide bilingual context for past milestones.
 const milestones = {
+  'v1.6.2': [
+    'rooms',
+    t('More robot settings and 2D room selection', 'Настройки роботов и выбор комнат в 2D'),
+    t(
+      'Click rooms on a compatible 2D map. Another 202 profiles can now show a view-only floor plan.',
+      'Выбирайте комнаты прямо на совместимой 2D-карте. Ещё для 202 профилей добавили просмотр плана без выбора комнат.',
+    ),
+  ],
   'v1.6.1': [
     'hardware',
     t('Interactive 3D models and map points', 'Интерактивные 3D-модели и точки на карте'),
@@ -603,7 +613,7 @@ function showRelease(item) {
   one('#releaseTitle').textContent = title
   one('#releaseSummary').textContent = summary + ' ' + t('Downloads · ', 'Загрузок · ') + format(downloads)
   one('#releaseLink').href = repository + '/releases/tag/' + tag
-  const custom = ['hardware', 'plan', 'x90', 'accounts'].includes(photo)
+  const custom = ['rooms', 'hardware', 'plan', 'x90', 'accounts'].includes(photo)
   const src = root + (custom ? 'guides/' + t('en', 'ru') + '-' + photo : photo + t('', '-ru')) + '.png'
   const img = one('#releaseImage')
   img.alt = t('Feature preview in the current app · ', 'Пример функции в текущей версии · ') + title
